@@ -1,0 +1,33 @@
+# Local/runtime configuration and secrets
+config/config.yml
+.env
+.env.*
+!.env.example
+plugins/UserManager/data/users.json
+users/users.json
+
+# Uploaded/user-generated files and runtime storage
+uploads/
+storage/projects/
+storage/cache/
+storage/logs/
+plugins/projectmanager/debug*.txt
+plugins/SearchPlugin/debug*.txt
+
+# Install dependencies locally with Composer; do not commit generated vendor tree
+vendor/
+
+# Stray local archive/extraction directory
+-/
+
+# Local extracted archives and generated reports
+tmp/
+output/
+*.rar
+*.zip
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

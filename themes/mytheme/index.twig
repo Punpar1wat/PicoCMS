@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>{% if meta.title %}{{ meta.title }} | {% endif %}P-Klang</title>
+
+    <link rel="stylesheet" href="{{ theme_url }}/css/style.css" />
+
+    <style>
+        :root{
+            --primary:#0f766e;
+            --primary-dark:#0d5f59;
+            --accent:#14b8a6;
+            --bg:#f4f7f9;
+            --text:#1f2937;
+        }
+
+        body{
+            margin:0;
+            font-family: 'Segoe UI', sans-serif;
+            background:var(--bg);
+            color:var(--text);
+        }
+
+        /* ===== HEADER ===== */
+        .navbar{
+            background:white;
+            box-shadow:0 4px 20px rgba(0,0,0,.06);
+            padding:14px 40px;
+            display:flex;
+            align-items:center;
+            gap:40px;
+        }
+
+        .brand{
+            font-size:28px;
+            font-weight:700;
+            color:var(--primary);
+            text-decoration:none;
+            letter-spacing:1px;
+        }
+
+        .brand span{
+            color:var(--accent);
+        }
+
+        .nav-links{
+            display:flex;
+            gap:22px;
+            flex:1;
+        }
+
+        .nav-links a{
+            text-decoration:none;
+            color:#444;
+            font-weight:500;
+        }
+
+        .nav-links a:hover{
+            color:var(--primary);
+        }
+
+        .nav-right{
+            display:flex;
+            gap:18px;
+            align-items:center;
+        }
+
+        .btn-link{
+            background:none;
+            border:none;
+            cursor:pointer;
+            font-weight:500;
+        }
+
+        .btn-link:hover{
+            color:var(--primary);
+        }
+
+        /* ===== MAIN ===== */
+        .container{
+            width:min(1200px,95%);
+            margin:40px auto;
+        }
+
+        /* ===== FOOTER ===== */
+        footer{
+            text-align:center;
+            padding:30px;
+            color:#777;
+            font-size:14px;
+        }
+
+        @media(max-width:900px){
+            .navbar{
+                flex-direction:column;
+                align-items:flex-start;
+            }
+            .nav-links{
+                flex-wrap:wrap;
+            }
+        }
+
+/* ================= FLOATING THEME SWITCH ================= */
+
+    .theme-floating{
+    position:absolute;
+    top:80px;          /* ใต้ navbar */
+    right:60px;
+    z-index:999;
+    cursor:pointer;
+    }
+
+    .switch-track{
+    position:relative;
+    width:90px;
+    height:30px;
+    border-radius:20px;
+    background:#ff7043;
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    padding:4px;
+    transition:.35s ease;
+    box-shadow:0 4px 10px rgba(0,0,0,.15);
+    }
+
+    .switch-thumb{
+    position:absolute;
+    width:22px;
+    height:22px;
+    border-radius:50%;
+    background:#fff;
+    left:4px;
+    transition:.35s cubic-bezier(.4,0,.2,1);
+    }
+
+    .switch-text{
+    font-size:11px;
+    font-weight:600;
+    color:#fff;
+    margin-right:10px;
+    transition:.3s;
+    }
+
+    /* ===== DARK MODE ACTIVE ===== */
+
+    body.dark{
+    background:#0f1115;
+    
+    }
+
+    body.dark .switch-track{
+    background:#1e3c72;
+    justify-content:flex-start;
+    }
+
+    body.dark .switch-thumb{
+    left:64px;
+    }
+
+    body.dark .switch-text{
+    margin-left:10px;
+    margin-right:0;
+    content:"NIGHT";
+    }
+
+    </style>
+
+    <link rel="stylesheet" href="{{ theme_url }}/css/ios.css" />
+
+
+    {% block head_extra %}{% endblock %}
+</head>
+
+<body>
+
+    <!-- ===== NAVBAR ===== -->
+        <header class="navbar">
+
+        <!-- LEFT: โลโก้ -->
+        <a href="{{ 'index'|link }}" class="brand">
+            P-<span>Klang</span>
+        </a>
+
+        <!-- RIGHT ZONE -->
+        <div style="margin-left:auto; display:flex; gap:28px; align-items:center;">
+
+            <!-- เมนูหลัก -->
+            <a href="{{ 'index'|link }}">หน้าแรก</a>
+            <a href="{{ 'projects'|link }}">รวมโปรเจกต์นักศึกษา</a>
+            
+            {% if current_user %}
+                <a href="{{ 'create-projects'|link }}" class="btn-create">
+                    สร้างโปรเจกต์ใหม่
+                </a>
+            {% endif %}
+
+            {% if current_user and current_user.role == 'admin' %}
+                <a href="{{ 'admin'|link }}">AdminPanel</a>
+            {% endif %}
+
+            {% if is_logged_in and current_user %}
+
+                {% set avatar = "🌈" %}
+                {% if current_user.gender == 'male' %}
+                    {% set avatar = "🙋🏻" %}
+                {% elseif current_user.gender == 'female' %}
+                    {% set avatar = "🙋🏻‍♀️" %}
+                {% endif %}
+
+                <a href="{{ ('users/' ~ current_user.student_id)|link }}">
+                    {{ avatar }} {{ current_user.stdname }}
+                </a>
+
+                <form method="post" action="{{ 'login'|link }}" style="margin:0;">
+                    <input type="hidden" name="action" value="logout">
+                    <button type="submit" class="btn-link">
+                        ออกจากระบบ
+                    </button>
+                </form>
+
+            {% else %}
+                <a href="{{ 'login'|link }}">เข้าสู่ระบบ</a>
+            {% endif %}
+
+        </div>
+        <div class="theme-floating" id="themeSwitch">
+            <div class="switch-track">
+                <div class="switch-thumb"></div>
+                <span class="switch-text">DAY</span>
+            </div>
+        </div>
+
+    </header>
+    <!-- ===== /NAVBAR ===== -->
+
+
+    <!-- ===== MAIN ===== -->
+    <main class="container">
+        {% block content %}
+
+            {% if error_message is defined %}
+                <div style="padding:14px;background:#ffecec;border:1px solid #ffb3b3;border-radius:8px;color:#900;margin-bottom:20px;">
+                    {{ error_message }}
+                </div>
+            {% endif %}
+
+            {{ content }}
+
+        {% endblock %}
+    </main>
+
+
+    <footer>
+        © {{ "now"|date("Y") }} P-Klang | ระบบคลังโปรเจกต์นักศึกษา
+    </footer>
+{% block scripts_extra %}{% endblock %}
+
+<script>
+document.addEventListener("DOMContentLoaded", function(){
+
+  const switchBtn = document.getElementById("themeSwitch");
+  const text = switchBtn.querySelector(".switch-text");
+
+  function updateText(){
+      if(document.body.classList.contains("dark")){
+          text.textContent = "NIGHT";
+      } else {
+          text.textContent = "DAY";
+      }
+  }
+
+  // โหลดค่า
+  if(localStorage.getItem("theme")==="dark"){
+      document.body.classList.add("dark");
+  }
+
+  updateText();
+
+  switchBtn.addEventListener("click", function(){
+      document.body.classList.toggle("dark");
+
+      if(document.body.classList.contains("dark")){
+          localStorage.setItem("theme","dark");
+      } else {
+          localStorage.setItem("theme","light");
+      }
+
+      updateText();
+  });
+
+});
+</script>
+</body>
+</html>

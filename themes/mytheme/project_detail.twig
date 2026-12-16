@@ -1,0 +1,447 @@
+{% extends "index.twig" %}
+{% block content %}
+
+{% if project is not defined %}
+
+<div class="not-found">
+    <p>ไม่พบโปรเจค</p>
+    <a href="{{ 'projects'|link }}">← กลับหน้ารวม</a>
+</div>
+
+{% else %}
+{% set p = project %}
+
+<a href="{{ 'projects'|link }}" class="back-link">← กลับรายการโปรเจค</a>
+
+<div class="detail-card">
+
+    <!-- TITLE + STATS -->
+    <div class="detail-header">
+        <div>
+            <h2 class="detail-title">{{ p.title }}</h2>
+            <div class="detail-by">
+                โดย {{ p.owner_name ?? p.student ?? 'ไม่ทราบชื่อ' }}
+            </div>
+        </div>
+        <div class="stat-row">
+            <span class="stat">👁 {{ p.view_count ?? 0 }}</span>
+            <span class="stat">👍 {{ p.like_count ?? 0 }}</span>
+            <span class="stat">👎 {{ p.dislike_count ?? 0 }}</span>
+            {% if avg_rating %}
+            <span class="stat stat-star">⭐ {{ avg_rating }}/5</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- INFO GRID -->
+    <div class="info-grid">
+        {% if p.faculty %}
+        <div class="info-item"><span class="info-label">คณะ</span>{{ p.faculty }}</div>
+        {% endif %}
+        {% if p.major %}
+        <div class="info-item"><span class="info-label">สาขา</span>{{ p.major }}</div>
+        {% endif %}
+        {% if p.advisor_name %}
+        <div class="info-item"><span class="info-label">อาจารย์ที่ปรึกษา</span>{{ p.advisor_name }}</div>
+        {% endif %}
+        {% if p.academic_year %}
+        <div class="info-item"><span class="info-label">ปีการศึกษา</span>{{ p.academic_year }}</div>
+        {% endif %}
+        {% if p.semester %}
+        <div class="info-item"><span class="info-label">ภาคเรียน</span>{{ p.semester }}</div>
+        {% endif %}
+    </div>
+
+    <!-- TAGS -->
+    {% if p.tags %}
+    <div class="tag-box">
+        {% for t in p.tags %}
+            <span class="tag">#{{ t }}</span>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- MEMBERS -->
+    {% if members_display is not empty %}
+    <div class="section">
+        <h3>👥 ผู้ร่วมงาน</h3>
+        <ul class="member-list">
+            {% for m in members_display %}
+            <li>
+                <a href="{{ ('users/' ~ m.id)|link }}">{{ m.name }}</a>
+                <span class="member-id-badge">{{ m.id }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <!-- DESCRIPTION -->
+    {% if p.description %}
+    <div class="section">
+        <h3>รายละเอียดโปรเจค</h3>
+        <p class="description">{{ p.description }}</p>
+    </div>
+    {% endif %}
+
+    {% if project_images is defined and project_images|length > 0 %}
+    <div class="section">
+        <h3>🖼️ รูปภาพและแผนภาพในโครงงาน</h3>
+        <div class="project-images">
+            {% for img in project_images %}
+            <figure class="project-image-card">
+                <img src="{{ base_url ~ img.image_path }}" alt="{{ img.caption|default('รูปภาพโครงงาน') }}" loading="lazy">
+                <figcaption>{{ img.caption|default('รูปภาพโครงงาน') }}{% if img.page_number %} · หน้า {{ img.page_number }}{% endif %}</figcaption>
+                {% if img.ocr_text %}<details><summary>ข้อความจากภาพ (OCR)</summary><p>{{ img.ocr_text }}</p></details>{% endif %}
+            </figure>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- PDF VIEWER -->
+    {% if p.pdf_url %}
+    <div class="section" id="pdf-section">
+        <div class="pdf-header">
+            <h3>📄 ไฟล์รายงาน</h3>
+            <a href="{{ p.pdf_url }}" download="{{ p.pdf_name|default('document.pdf') }}" class="btn-dl">⬇ ดาวน์โหลด</a>
+        </div>
+
+        <div id="pdf-loading" class="pdf-loading">กำลังโหลดหน้าพรีวิว PDF...</div>
+        <div id="pdf-error" class="pdf-error" hidden>ไม่สามารถแสดงตัวอย่าง PDF ได้ กรุณากดปุ่มดาวน์โหลดเพื่อเปิดไฟล์</div>
+        <div class="pdf-canvas-wrap">
+            <canvas id="pdf-canvas"></canvas>
+        </div>
+
+        <div class="pdf-nav">
+            <button type="button" id="pdf-prev" onclick="previousPage()" class="btn-page">ย้อนกลับ</button>
+            <label>หน้า:</label>
+            <input type="number" id="pdf-page-input" min="1" value="1">
+            <span id="pdf-page-total">/ -</span>
+            <button type="button" onclick="jumpPage()" class="btn-jump">ค้นหา</button>
+            <button type="button" id="pdf-next" onclick="nextPage()" class="btn-page">ถัดไป</button>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- EDIT / DELETE -->
+    {% if can_edit %}
+    <div class="action-bar">
+        <a class="btn-edit" href="{{ ('edit-projects/' ~ p.slug)|link }}">✏️ แก้ไข</a>
+
+        <form method="post" action="{{ 'delete-project'|link }}"
+              onsubmit="return confirm('ต้องการลบโปรเจคนี้หรือไม่?');">
+            <input type="hidden" name="slug" value="{{ p.slug }}">
+            <input type="hidden" name="redirect" value="{{ ('users/' ~ student_id)|link }}">
+            <button class="btn-del" type="submit">🗑 ลบโปรเจค</button>
+        </form>
+    </div>
+    {% endif %}
+
+</div>
+
+{% if related_projects is defined and related_projects|length > 0 %}
+<div class="related-projects">
+    <h3>📚 โครงงานที่เกี่ยวข้อง</h3>
+    <div class="related-grid">
+        {% for r in related_projects %}
+        <a class="related-card" href="{{ ('projects/' ~ r.slug)|link }}">
+            <strong>{{ r.title }}</strong>
+            <small>{{ r.faculty }}{% if r.major %} · {{ r.major }}{% endif %}</small>
+            <span>{{ (r.description|default(''))|slice(0,120) }}</span>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- LIKE / DISLIKE -->
+<div class="react-bar">
+    <form method="POST">
+        <input type="hidden" name="slug" value="{{ p.slug }}">
+        <button name="action" value="like"
+                class="btn-react {{ user_reaction == 'like' ? 'active-like' : '' }}">
+            👍 ถูกใจ ({{ likes ?? 0 }})
+        </button>
+        <button name="action" value="dislike"
+                class="btn-react {{ user_reaction == 'dislike' ? 'active-dislike' : '' }}">
+            👎 ไม่ถูกใจ ({{ dislikes ?? 0 }})
+        </button>
+    </form>
+</div>
+
+<!-- REVIEW FORM (teacher only) -->
+{% if role == 'teacher' %}
+<div class="review-box">
+    <div class="review-box-header">✍️ เขียนรีวิว</div>
+    <form method="POST" action="{{ ('projects/' ~ p.slug)|link }}" class="review-box-form">
+        <input type="hidden" name="action" value="submit_review">
+        <input type="hidden" name="project_slug" value="{{ p.slug }}">
+        <div class="review-row">
+            <label>ให้คะแนน</label>
+            <select name="rating" required>
+                <option value="">เลือกคะแนน</option>
+                {% for i in 1..5 %}<option value="{{ i }}">{{ i }} ดาว</option>{% endfor %}
+            </select>
+        </div>
+        <div class="review-row">
+            <label>ความคิดเห็น</label>
+            <textarea name="comment" placeholder="เขียนความคิดเห็น..." required></textarea>
+        </div>
+        <div class="review-actions">
+            <button type="submit">ส่งรีวิว</button>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<!-- REVIEWS -->
+<div class="reviews-section">
+    <h3>รีวิวจากอาจารย์
+        {% if avg_rating %}<span class="avg-badge">⭐ {{ avg_rating }}/5</span>{% endif %}
+    </h3>
+
+    {% if reviews and reviews|length > 0 %}
+    <div class="review-list">
+        {% for r in reviews %}
+        <div class="review-card">
+            <div class="review-header">
+                <span class="teacher-name">👨‍🏫 {{ r.stdname }} {{ r.surname }}</span>
+                <span class="rating-badge">⭐ {{ r.rating }}/5</span>
+            </div>
+            <p class="review-comment">{{ r.comment }}</p>
+            <div class="review-date">{{ r.created_at }}</div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="no-review">ยังไม่มีรีวิว</p>
+    {% endif %}
+</div>
+
+{% endif %}
+
+<script src="{{ base_url }}/themes/mytheme/js/pdfjs/pdf.min.js"></script>
+<script>
+// Fetch preview bytes ourselves so Chrome/IDM cannot treat the PDF as a
+// navigation/download. The only navigation to the PDF is the explicit button.
+const PDF_URL = "{{ p.pdf_preview_url|e('js') }}";
+const PROJECT_SLUG = "{{ p.slug|e('js') }}";
+let pdfDocument = null;
+let pdfRendering = false;
+let pdfTotalPages = 0;
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = "{{ base_url }}/themes/mytheme/js/pdfjs/pdf.worker.min.js";
+
+async function renderPdfPage(pageNumber) {
+    if (!pdfDocument || pdfRendering) return;
+    pageNumber = Math.max(1, Math.min(pageNumber, pdfDocument.numPages));
+    pdfRendering = true;
+    const page = await pdfDocument.getPage(pageNumber);
+    const canvas = document.getElementById('pdf-canvas');
+    const wrap = document.querySelector('.pdf-canvas-wrap');
+    const baseViewport = page.getViewport({scale: 1});
+    const scale = Math.min((wrap.clientWidth || 860) / baseViewport.width, 1.5);
+    const viewport = page.getViewport({scale});
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
+    canvas.style.width = '100%';
+    canvas.style.height = 'auto';
+    canvas.style.marginLeft = 'auto';
+    canvas.style.marginRight = 'auto';
+    wrap.scrollLeft = 0;
+    document.getElementById('pdf-page-input').value = pageNumber;
+    updatePageControls(pageNumber);
+    pdfRendering = false;
+}
+
+function updatePageControls(page) {
+    const input = document.getElementById('pdf-page-input');
+    input.value = page;
+    if (pdfTotalPages > 0) {
+        input.max = pdfTotalPages;
+        document.getElementById('pdf-page-total').textContent = '/ ' + pdfTotalPages;
+        document.getElementById('pdf-prev').disabled = page <= 1;
+        document.getElementById('pdf-next').disabled = page >= pdfTotalPages;
+    }
+}
+
+function jumpPage() {
+    const page = parseInt(document.getElementById('pdf-page-input').value, 10) || 1;
+    const safePage = pdfTotalPages ? Math.max(1, Math.min(page, pdfTotalPages)) : Math.max(1, page);
+    document.getElementById('pdf-page-input').value = safePage;
+    if (!pdfDocument) {
+        const image = document.getElementById('pdf-fallback-image');
+        if (image) image.src = "{{ base_url }}/pdf-page/" + encodeURIComponent(PROJECT_SLUG) + "/" + safePage;
+        updatePageControls(safePage);
+        return;
+    }
+    renderPdfPage(safePage).catch(showPdfError);
+}
+
+function previousPage() {
+    const page = parseInt(document.getElementById('pdf-page-input').value, 10) || 1;
+    if (page > 1) { document.getElementById('pdf-page-input').value = page - 1; jumpPage(); }
+}
+
+function nextPage() {
+    const page = parseInt(document.getElementById('pdf-page-input').value, 10) || 1;
+    if (!pdfTotalPages || page < pdfTotalPages) { document.getElementById('pdf-page-input').value = page + 1; jumpPage(); }
+}
+
+async function loadPdfPageCount() {
+    try {
+        const r = await fetch("{{ base_url }}/pdf-info/" + encodeURIComponent(PROJECT_SLUG), {cache:'no-store'});
+        const data = await r.json();
+        pdfTotalPages = parseInt(data.pages, 10) || 0;
+        updatePageControls(parseInt(document.getElementById('pdf-page-input').value, 10) || 1);
+    } catch (e) {}
+}
+
+function showPdfError(error) {
+    console.error(error);
+    document.getElementById('pdf-loading').hidden = true;
+    document.getElementById('pdf-error').hidden = true;
+    const wrap = document.querySelector('.pdf-canvas-wrap');
+    const canvas = document.getElementById('pdf-canvas');
+    canvas.hidden = true;
+    let image = document.getElementById('pdf-fallback-image');
+    if (!image) {
+        image = document.createElement('img');
+        image.id = 'pdf-fallback-image';
+        image.alt = 'หน้าตัวอย่าง PDF';
+        image.style.cssText = 'display:block;width:100%;max-width:100%;height:auto;margin:0 auto;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.12)';
+        wrap.appendChild(image);
+    }
+    image.hidden = false;
+    const page = parseInt(document.getElementById('pdf-page-input').value, 10) || 1;
+    image.src = "{{ base_url }}/pdf-page/" + encodeURIComponent(PROJECT_SLUG) + "/" + page;
+    updatePageControls(page);
+}
+
+(async function loadPdfPreview() {
+    try {
+        const response = await fetch(PDF_URL, {cache: 'no-store'});
+        if (!response.ok) throw new Error('Preview HTTP ' + response.status);
+        const payload = await response.json();
+        if (!payload.data) throw new Error('Preview data missing');
+        const raw = atob(payload.data);
+        const bytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+        const task = pdfjsLib.getDocument({data: bytes});
+        pdfDocument = await task.promise;
+        pdfTotalPages = pdfDocument.numPages;
+        document.getElementById('pdf-loading').hidden = true;
+        const m = window.location.hash.match(/pdf_page=(\d+)/);
+        await renderPdfPage(m ? parseInt(m[1], 10) : 1);
+        if (m) document.getElementById('pdf-section')?.scrollIntoView({behavior:'smooth'});
+    } catch (error) { showPdfError(error); }
+    await loadPdfPageCount();
+})();
+</script>
+
+<style>
+.back-link{ display:inline-block; margin-bottom:18px; color:#0f766e; font-weight:500; text-decoration:none; }
+.back-link:hover{ text-decoration:underline; }
+
+.not-found{ padding:60px; text-align:center; color:#888; }
+
+/* ── Detail Card ── */
+.detail-card{
+    background:#fff; padding:32px;
+    border-radius:16px; box-shadow:0 4px 24px rgba(0,0,0,.07);
+    max-width:920px; margin:auto;
+}
+.detail-header{
+    display:flex; justify-content:space-between;
+    align-items:flex-start; gap:20px; margin-bottom:20px;
+}
+.detail-title{ font-size:24px; font-weight:700; margin:0 0 6px; color:#111827; }
+.detail-by{ color:#6b7280; font-size:14px; }
+.stat-row{ display:flex; gap:10px; flex-shrink:0; flex-wrap:wrap; }
+.stat{ background:#f3f4f6; padding:5px 12px; border-radius:20px; font-size:13px; font-weight:600; color:#374151; }
+.stat-star{ background:#fef9c3; color:#92400e; }
+
+/* ── Info Grid ── */
+.info-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-bottom:16px; }
+.info-item{ background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px; padding:10px 14px; font-size:14px; }
+.info-label{ display:block; font-size:11px; font-weight:700; color:#6b7280; text-transform:uppercase; margin-bottom:3px; letter-spacing:.5px; }
+
+/* ── Tags ── */
+.tag-box{ margin:12px 0 18px; }
+.tag{ display:inline-block; background:#f0fdf4; border:1px solid #bbf7d0; color:#065f46; padding:4px 12px; border-radius:20px; font-size:12px; margin-right:6px; margin-bottom:4px; }
+
+/* ── Section ── */
+.section{ margin-top:22px; }
+.section h3{ font-size:15px; font-weight:700; margin-bottom:10px; color:#111827; }
+.description{ line-height:1.75; color:#374151; }
+.project-images{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.project-image-card{margin:0;border:1px solid #e5e7eb;border-radius:12px;padding:10px;background:#fafafa}
+.project-image-card img{display:block;width:100%;max-height:300px;object-fit:contain;border-radius:8px;background:#fff}
+.project-image-card figcaption{font-size:12px;color:#6b7280;margin-top:8px}
+.project-image-card details{font-size:12px;color:#374151;margin-top:8px}
+.project-image-card details p{white-space:pre-wrap;line-height:1.5}
+.related-projects{max-width:920px;margin:26px auto 0}
+.related-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.related-card{display:flex;flex-direction:column;gap:5px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:14px;text-decoration:none;color:#111827}
+.related-card small{color:#0f766e}.related-card span{font-size:12px;color:#6b7280}
+.member-list{ padding-left:18px; }
+.member-list li{ padding:4px 0; font-size:14px; }
+.member-list a{ color:#0f766e; }
+.member-id-badge{ margin-left:8px; font-size:11px; color:#9ca3af; background:#f3f4f6; padding:2px 6px; border-radius:10px; }
+
+/* ── PDF ── */
+.pdf-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+.btn-dl{ background:#f0fdf9; border:1px solid #6ee7b7; color:#065f46; padding:6px 14px; border-radius:8px; text-decoration:none; font-size:13px; font-weight:600; }
+.pdf-canvas-wrap{border:1px solid #e5e7eb;border-radius:10px;background:#f8fafc;min-height:660px;display:block;text-align:center;padding:12px;overflow-x:hidden;overflow-y:auto;box-sizing:border-box}
+#pdf-canvas,#pdf-fallback-image{display:block;width:100%;max-width:100%;min-width:0;margin:0 auto;background:white;box-shadow:0 1px 6px rgba(0,0,0,.12);height:auto;box-sizing:border-box}
+#pdf-canvas[hidden],#pdf-fallback-image[hidden]{display:none !important}
+.pdf-loading,.pdf-error{border:1px solid #e5e7eb;border-radius:10px;padding:18px;text-align:center;color:#6b7280}
+.pdf-error{color:#b91c1c;background:#fff1f2}
+.pdf-nav{ display:flex; align-items:center; gap:10px; margin-top:10px; }
+.pdf-nav label{ font-size:14px; font-weight:500; }
+.pdf-nav input{ width:70px; padding:6px 10px; border:1px solid #d1d5db; border-radius:8px; }
+.pdf-nav button:disabled{opacity:.45;cursor:not-allowed}
+.btn-page{background:#0f766e;color:#fff;border:none;padding:7px 13px;border-radius:8px;cursor:pointer;font-size:13px}
+.btn-jump{ background:#0f766e; color:#fff; border:none; padding:7px 16px; border-radius:8px; cursor:pointer; font-size:13px; }
+
+/* ── Action Bar ── */
+.action-bar{ display:flex; gap:12px; margin-top:24px; flex-wrap:wrap; }
+.btn-edit{ background:#0f766e; color:#fff; padding:9px 20px; border-radius:8px; text-decoration:none; font-size:14px; font-weight:600; }
+.btn-del{ background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; padding:9px 20px; border-radius:8px; cursor:pointer; font-size:14px; font-weight:600; }
+.btn-del:hover{ background:#dc2626; color:#fff; }
+
+/* ── React ── */
+.react-bar{ max-width:920px; margin:16px auto; }
+.btn-react{ padding:9px 20px; border-radius:8px; border:1px solid #d1d5db; background:#fff; cursor:pointer; font-size:14px; margin-right:8px; transition:.2s; }
+.active-like{ background:#dcfce7; border-color:#86efac; color:#15803d; }
+.active-dislike{ background:#fee2e2; border-color:#fca5a5; color:#dc2626; }
+
+/* ── Reviews ── */
+.reviews-section{ max-width:920px; margin:24px auto 0; }
+.reviews-section h3{ font-size:17px; font-weight:700; margin-bottom:14px; display:flex; align-items:center; gap:10px; }
+.avg-badge{ background:#fef9c3; color:#92400e; font-size:13px; padding:3px 10px; border-radius:20px; font-weight:600; }
+.review-list{ display:flex; flex-direction:column; gap:14px; }
+.review-card{ background:#fff; border:1px solid #e5e7eb; padding:18px; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,.04); }
+.review-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.teacher-name{ font-weight:600; font-size:14px; }
+.rating-badge{ background:#fef9c3; color:#92400e; padding:3px 10px; border-radius:20px; font-size:13px; font-weight:700; }
+.review-comment{ color:#374151; line-height:1.65; margin:0 0 8px; font-size:14px; }
+.review-date{ font-size:11px; color:#9ca3af; }
+.no-review{ color:#9ca3af; font-style:italic; }
+
+/* ── Review Box (teacher form) ── */
+.review-box{ max-width:920px; margin:20px auto 0; background:#fff; border:1px solid #e5e7eb; border-radius:14px; box-shadow:0 2px 12px rgba(0,0,0,.04); padding:22px; }
+.review-box-header{ font-weight:700; font-size:16px; margin-bottom:16px; color:#111827; }
+.review-box-form{ display:flex; flex-direction:column; gap:14px; }
+.review-row{ display:flex; flex-direction:column; gap:6px; }
+.review-row label{ font-weight:600; font-size:14px; color:#374151; }
+.review-box select,.review-box textarea{ padding:9px 12px; border:1px solid #d1d5db; border-radius:8px; font-size:14px; }
+.review-box textarea{ min-height:110px; resize:vertical; }
+.review-actions{ display:flex; justify-content:flex-end; }
+.review-actions button{ background:#0f766e; color:#fff; border:none; padding:10px 22px; border-radius:8px; cursor:pointer; font-weight:600; font-size:14px; }
+.review-actions button:hover{ background:#0d5f58; }
+</style>
+
+{% endblock %}

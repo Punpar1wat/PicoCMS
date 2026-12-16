@@ -1,0 +1,33 @@
+{% extends "index.twig" %}
+
+{% block content %}
+<h2>👥 จัดการผู้ใช้</h2>
+
+<table class="admin-table">
+<tr>
+    <th>รหัสนักศึกษา</th>
+    <th>ชื่อ</th>
+    <th>บทบาท</th>
+    <th>จัดการ</th>
+</tr>
+
+{% for u in users %}
+<tr>
+    <td>{{ u.student_id }}</td>
+    <td>{{ u.stdname }} {{ u.surname }}</td>
+    <td>{{ u.role }}</td>
+    <td>
+        <form method="post" action="{{ 'admin/update-role'|link }}" style="display:flex; gap:6px;">
+            <input type="hidden" name="student_id" value="{{ u.student_id }}">
+            <select name="role">
+                <option value="student"  {{ u.role=='student'  ? 'selected' }}>Student</option>
+                <option value="teacher" {{ u.role=='teacher' ? 'selected' }}>Teacher</option>
+                <option value="admin" {{ u.role=='admin' ? 'selected' }}>Admin</option>
+            </select>
+            <button>บันทึก</button>
+        </form>
+    </td>
+</tr>
+{% endfor %}
+</table>
+{% endblock %}

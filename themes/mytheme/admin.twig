@@ -1,0 +1,11 @@
+{% extends "index.twig" %}
+{% block content %}
+
+<h1 class="brand">Admin Panel</h1>
+
+<ul>
+    <li><a href="{{ 'admin/users'|link }}">จัดการผู้ใช้</a></li>
+    <li><a href="{{ 'admin/projects'|link }}">จัดการโปรเจค</a></li>
+</ul>
+
+{% endblock %}

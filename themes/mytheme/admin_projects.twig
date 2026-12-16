@@ -1,0 +1,26 @@
+{% extends "index.twig" %}
+
+{% block content %}
+<h2>📁 จัดการโปรเจคทั้งหมด</h2>
+
+<table class="admin-table">
+<tr>
+    <th>ชื่อโปรเจค</th>
+    <th>เจ้าของ</th>
+    <th>จัดการ</th>
+</tr>
+
+{% for p in projects %}
+<tr>
+    <td>{{ p.title }}</td>
+    <td>{{ p.stdname }} {{ p.surname }}</td>
+    <td>
+        <form method="post" action="{{ 'admin/delete-project'|link }}">
+            <input type="hidden" name="slug" value="{{ p.slug }}">
+            <button onclick="return confirm('ลบโปรเจคนี้?')">ลบ</button>
+        </form>
+    </td>
+</tr>
+{% endfor %}
+</table>
+{% endblock %}

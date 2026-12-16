@@ -1,0 +1,274 @@
+{% extends "index.twig" %}
+{% block content %}
+
+<h1 class="brand">แก้ไขโปรเจกต์</h1>
+
+<form class="project-editor-form" method="POST" action="{{ form_action }}" enctype="multipart/form-data">
+<input type="hidden" name="slug" value="{{ project.slug }}">
+
+<div class="card">
+
+    <div class="form-group">
+        <label>ชื่อโปรเจค <span class="req">*</span></label>
+        <input type="text" name="title" value="{{ project.title }}" required>
+    </div>
+
+    <div class="form-group">
+        <label>คำอธิบาย</label>
+        <textarea name="description" rows="4">{{ project.description }}</textarea>
+    </div>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label>คณะ <span class="req">*</span></label>
+            <select name="faculty" id="faculty" required>
+                <option value="">-- เลือกคณะ --</option>
+                {% for f in faculty_list %}
+                    <option value="{{ f.name }}"
+                            data-id="{{ f.id }}"
+                            {% if project.faculty == f.name %}selected{% endif %}>
+                        {{ f.name }}
+                    </option>
+                {% endfor %}
+            </select>
+            {# เก็บ faculty_id ไว้สำหรับ AJAX — หา id จาก faculty_list ที่ตรงกับ project.faculty #}
+            <input type="hidden" id="faculty_id_hidden" name="faculty_id"
+                   value="{% for f in faculty_list %}{% if project.faculty == f.name %}{{ f.id }}{% endif %}{% endfor %}">
+        </div>
+
+        <div class="form-group">
+            <label>สาขา <span class="req">*</span></label>
+            <select name="major" id="major" required>
+                {# โหลดค่าเดิมก่อน แล้ว JS จะ re-populate พร้อม pre-select #}
+                <option value="{{ project.major }}">{{ project.major }}</option>
+            </select>
+            <input type="hidden" id="major_id_hidden" name="major_id">
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>อาจารย์ที่ปรึกษา <span class="req">*</span></label>
+        <select name="advisor_name" id="advisor" required>
+            {# โหลดค่าเดิมก่อน JS re-populate #}
+            <option value="{{ project.advisor_name }}">{{ project.advisor_name }}</option>
+        </select>
+        <small class="hint">แสดงเฉพาะอาจารย์ในคณะ/สาขาที่เลือก</small>
+    </div>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label>ปีการศึกษา <span class="req">*</span></label>
+            <input type="text" name="academic_year"
+                value="{{ project.academic_year }}"
+                pattern="[0-9]{4}" maxlength="4" required>
+        </div>
+        <div class="form-group">
+            <label>ภาคเรียน <span class="req">*</span></label>
+            <select name="semester" required>
+                <option value="">-- เลือก --</option>
+                <option value="1" {% if project.semester == 1 %}selected{% endif %}>ภาคเรียนที่ 1</option>
+                <option value="2" {% if project.semester == 2 %}selected{% endif %}>ภาคเรียนที่ 2</option>
+                <option value="3" {% if project.semester == 3 %}selected{% endif %}>ภาคฤดูร้อน</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>แท็ก <span class="hint-inline">(คั่นด้วย ,)</span></label>
+        <input type="text" name="tags"
+               value="{{ project.tags is iterable ? project.tags|join(', ') : '' }}">
+    </div>
+
+    <hr>
+    <h3>👥 ทีมงาน</h3>
+
+    <div id="members-wrapper">
+        {% for member in project.members %}
+        <div class="member-row">
+            <input type="text" class="member-id" value="{{ member }}" placeholder="รหัสนักศึกษา">
+            <span class="member-name"></span>
+            <button type="button" class="btn-remove"
+                    onclick="this.parentElement.remove();updateMembers()">✕</button>
+        </div>
+        {% endfor %}
+    </div>
+    <button type="button" class="btn-add" onclick="addMember()">+ เพิ่มสมาชิก</button>
+    <input type="hidden" name="members" id="members-hidden">
+
+    <hr>
+
+    <div class="form-group">
+        <label>เพิ่มรูปภาพโครงงาน</label>
+        <input type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple>
+        <small class="hint">รองรับ JPG, PNG, WEBP สูงสุดไฟล์ละ 10 MB</small>
+    </div>
+
+    <hr>
+
+    {% if project.pdf_url %}
+    <div class="pdf-current">
+        📄 ไฟล์ปัจจุบัน:
+        <a href="{{ project.pdf_url }}" target="_blank">เปิดดู PDF</a>
+    </div>
+    {% endif %}
+
+    <div class="form-group">
+        <label>อัปโหลดไฟล์ PDF ใหม่ <span class="hint-inline">(เว้นว่างถ้าไม่ต้องการเปลี่ยน)</span></label>
+        <input type="file" name="pdf" accept="application/pdf">
+        <small class="hint">ไม่เกิน 20 MB</small>
+    </div>
+
+    <button type="submit" class="btn-primary">💾 บันทึกการแก้ไข</button>
+
+</div>
+</form>
+
+<script>
+const BASE           = "{{ base_url }}";
+const CURRENT_MAJOR  = "{{ project.major|default('')|e('js') }}";
+const CURRENT_ADVISOR= "{{ project.advisor_name|default('')|e('js') }}";
+
+const facultySelect = document.getElementById('faculty');
+const majorSelect   = document.getElementById('major');
+const advisorSelect = document.getElementById('advisor');
+const facIdHidden   = document.getElementById('faculty_id_hidden');
+const majIdHidden   = document.getElementById('major_id_hidden');
+
+/* ── helpers ── */
+async function fetchJson(url) {
+    try { return await (await fetch(url)).json(); } catch { return []; }
+}
+function populateSelect(sel, items, valueKey, textKey, dataIdKey, preselect) {
+    const prev = sel.value;
+    sel.innerHTML = '';
+    items.forEach(item => {
+        const o = document.createElement('option');
+        o.value       = item[valueKey];
+        o.textContent = item[textKey];
+        if (dataIdKey) o.dataset.id = item[dataIdKey];
+        if (item[valueKey] === preselect) o.selected = true;
+        sel.appendChild(o);
+    });
+}
+
+/* ── โหลดสาขา พร้อม pre-select ── */
+async function loadMajors(fid, preselect) {
+    if (!fid) { majorSelect.innerHTML = '<option value="">-- เลือกคณะก่อน --</option>'; return; }
+    majorSelect.innerHTML = '<option value="">⏳ โหลด...</option>';
+    const data = await fetchJson(`${BASE}/?action=get_majors&faculty_id=${fid}`);
+    majorSelect.innerHTML = '<option value="">-- เลือกสาขา --</option>';
+    data.forEach(m => {
+        const o = document.createElement('option');
+        o.value = m.name; o.textContent = m.name; o.dataset.id = m.id;
+        if (m.name === preselect) { o.selected = true; majIdHidden.value = m.id; }
+        majorSelect.appendChild(o);
+    });
+}
+
+/* ── โหลดอาจารย์ พร้อม pre-select ── */
+async function loadAdvisors(fid, mid, preselect) {
+    if (!fid) { advisorSelect.innerHTML = '<option value="">-- เลือกคณะก่อน --</option>'; return; }
+    advisorSelect.innerHTML = '<option value="">⏳ โหลด...</option>';
+    const data = await fetchJson(`${BASE}/?action=get_teachers&faculty_id=${fid}${mid?'&major_id='+mid:''}`);
+    advisorSelect.innerHTML = '<option value="">-- เลือกอาจารย์ --</option>';
+    if (!data.length) { advisorSelect.innerHTML += '<option disabled>ไม่พบอาจารย์ในสาขานี้</option>'; return; }
+    data.forEach(t => {
+        const o = document.createElement('option');
+        o.value = t.name; o.textContent = t.name; o.dataset.id = t.student_id;
+        if (t.name === preselect) o.selected = true;
+        advisorSelect.appendChild(o);
+    });
+}
+
+/* ── Init: โหลดค่าเดิมทันที ── */
+(async function init() {
+    const fid = facIdHidden.value;
+    if (!fid) return;
+    await loadMajors(fid, CURRENT_MAJOR);
+    // หา major_id จาก option ที่ selected
+    const selOpt = [...majorSelect.options].find(o => o.selected);
+    const mid = selOpt ? selOpt.dataset.id || '' : '';
+    majIdHidden.value = mid;
+    await loadAdvisors(fid, mid, CURRENT_ADVISOR);
+})();
+
+/* ── Event: เปลี่ยนคณะ ── */
+facultySelect.addEventListener('change', async function () {
+    const opt = this.options[this.selectedIndex];
+    const fid = opt.dataset.id || '';
+    facIdHidden.value = fid; majIdHidden.value = '';
+    advisorSelect.innerHTML = '<option value="">-- เลือกสาขาก่อน --</option>';
+    await loadMajors(fid, '');
+});
+
+/* ── Event: เปลี่ยนสาขา ── */
+majorSelect.addEventListener('change', async function () {
+    const opt = this.options[this.selectedIndex];
+    const mid = opt.dataset.id || '';
+    const fid = facIdHidden.value;
+    majIdHidden.value = mid;
+    await loadAdvisors(fid, mid, '');
+});
+
+/* ── Members ── */
+function addMember() {
+    const wrap = document.getElementById('members-wrapper');
+    const div  = document.createElement('div');
+    div.className = 'member-row';
+    div.innerHTML = `
+        <input type="text" class="member-id" placeholder="รหัสนักศึกษา">
+        <span class="member-name"></span>
+        <button type="button" class="btn-remove" onclick="this.parentElement.remove();updateMembers()">✕</button>`;
+    wrap.appendChild(div);
+}
+
+document.addEventListener('input', async function (e) {
+    if (!e.target.classList.contains('member-id')) return;
+    const id = e.target.value.trim();
+    const sp = e.target.nextElementSibling;
+    if (id.length < 2) { sp.textContent = ''; updateMembers(); return; }
+    const d = await fetchJson(`${BASE}/?action=get_user&student_id=${id}`);
+    sp.textContent = d.success ? '✓ ' + d.name : '✗ ไม่พบ';
+    sp.style.color = d.success ? '#0f766e' : '#dc2626';
+    updateMembers();
+});
+
+function updateMembers() {
+    const ids = [...document.querySelectorAll('.member-id')]
+        .map(i => i.value.trim()).filter(Boolean);
+    document.getElementById('members-hidden').value = ids.join(',');
+}
+
+updateMembers();
+</script>
+
+<style>
+.card{ background:#fff; padding:32px; border-radius:14px; box-shadow:0 4px 20px rgba(0,0,0,.07); max-width:760px; margin:auto; }
+.form-group{ margin-bottom:18px; }
+.form-row{ display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+label{ display:block; font-weight:600; margin-bottom:6px; color:#374151; }
+.req{ color:#dc2626; }
+input:not([type=file]),textarea,select{
+    width:100%; padding:9px 12px;
+    border:1px solid #d1d5db; border-radius:8px; font-size:14px; transition:.2s;
+}
+input:focus,textarea:focus,select:focus{
+    border-color:#0f766e; outline:none; box-shadow:0 0 0 3px rgba(15,118,110,.12);
+}
+.hint{ font-size:12px; color:#6b7280; margin-top:4px; display:block; }
+.hint-inline{ font-size:12px; color:#6b7280; font-weight:normal; }
+hr{ border:none; border-top:1px solid #e5e7eb; margin:22px 0; }
+h3{ font-size:16px; margin-bottom:14px; }
+.member-row{ display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.member-row input{ flex:0 0 200px; }
+.member-name{ flex:1; font-size:13px; font-weight:500; }
+.btn-remove{ background:none; border:1px solid #fca5a5; color:#dc2626; border-radius:6px; padding:4px 8px; cursor:pointer; }
+.btn-add{ background:#f0fdf9; border:1px dashed #0f766e; color:#0f766e; padding:7px 16px; border-radius:8px; cursor:pointer; font-size:13px; margin-bottom:4px; }
+.btn-primary{ background:#0f766e; color:#fff; border:none; padding:11px 26px; border-radius:9px; font-size:15px; font-weight:600; cursor:pointer; margin-top:8px; transition:.2s; }
+.btn-primary:hover{ background:#0d5f58; }
+.pdf-current{ background:#f0fdf9; border:1px solid #a7f3d0; border-radius:8px; padding:10px 14px; margin-bottom:16px; font-size:14px; }
+.pdf-current a{ color:#0f766e; font-weight:600; }
+@media(max-width:600px){ .form-row{ grid-template-columns:1fr; } }
+</style>
+
+{% endblock %}

@@ -1,0 +1,49 @@
+{% block content %}
+<section class="profile-edit-page">
+  <a class="back-link" href="{{ ('users/' ~ current_user.student_id)|link }}">← กลับหน้าโปรไฟล์</a>
+
+  <div class="profile-edit-card">
+    <div class="profile-edit-heading">
+      <div class="profile-avatar">{{ current_user.stdname|slice(0,1) }}</div>
+      <div>
+        <h1>ข้อมูลส่วนตัว</h1>
+        <p>แก้ไขข้อมูลที่ใช้แสดงในระบบคลังโปรเจกต์</p>
+      </div>
+    </div>
+
+    {% if profile_edit_error %}<div class="form-alert form-alert-error">{{ profile_edit_error }}</div>{% endif %}
+    {% if profile_edit_success %}<div class="form-alert form-alert-success">{{ profile_edit_success }}</div>{% endif %}
+
+    <form method="post" action="{{ 'profile/edit'|link }}" class="profile-edit-form">
+      <div class="form-section-title">ข้อมูลทั่วไป</div>
+      <div class="profile-form-grid">
+        <label>รหัสนักศึกษา <input value="{{ current_user.student_id }}" disabled></label>
+        <label>บทบาท <input value="{{ current_user.role|upper }}" disabled></label>
+        <label>ชื่อ <input name="stdname" value="{{ current_user.stdname }}" required></label>
+        <label>นามสกุล <input name="surname" value="{{ current_user.surname }}" required></label>
+        <label>อีเมล <input type="email" name="email" value="{{ current_user.email }}" required></label>
+        <label>เบอร์โทรศัพท์ <input name="phone" inputmode="numeric" maxlength="10" value="{{ current_user.phone }}"></label>
+        <label>เพศ
+          <select name="gender">
+            <option value="">ไม่ระบุ</option>
+            <option value="male" {% if current_user.gender == 'male' %}selected{% endif %}>ชาย</option>
+            <option value="female" {% if current_user.gender == 'female' %}selected{% endif %}>หญิง</option>
+            <option value="other" {% if current_user.gender == 'other' %}selected{% endif %}>อื่น ๆ</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="form-section-title">เปลี่ยนรหัสผ่าน <span>(เว้นว่างไว้หากไม่ต้องการเปลี่ยน)</span></div>
+      <div class="profile-form-grid profile-password-grid">
+        <label>รหัสผ่านใหม่ <input type="password" name="password" minlength="8" autocomplete="new-password"></label>
+        <label>ยืนยันรหัสผ่านใหม่ <input type="password" name="confirm_password" minlength="8" autocomplete="new-password"></label>
+      </div>
+
+      <div class="profile-form-actions">
+        <a class="btn-secondary" href="{{ ('users/' ~ current_user.student_id)|link }}">ยกเลิก</a>
+        <button class="btn-primary" type="submit">บันทึกข้อมูล</button>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

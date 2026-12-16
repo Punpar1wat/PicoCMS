@@ -1,0 +1,318 @@
+{% extends "index.twig" %}
+{% block content %}
+
+<style>
+.search-bar{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:20px;
+    align-items:center;
+}
+.search-bar input[type="text"]{
+    flex:1;
+    min-width:320px;
+}
+.search-bar select{ min-width:150px; }
+.search-bar button{
+    padding:8px 14px;
+    background:#0fb;
+    border:1px solid #0ea;
+    border-radius:8px;
+    cursor:pointer;
+}
+.projects-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
+    gap:16px;
+}
+.project-card{
+    border:1px solid #eee;
+    padding:14px;
+    border-radius:12px;
+    background:#fff;
+    transition:.15s;
+}
+.project-card:hover{ box-shadow:0 8px 24px rgba(0,0,0,.06); }
+.project-card a{ text-decoration:none; color:#000; }
+.project-card p{ color:#666; font-size:90%; margin:6px 0 0 0; }
+.meta{ font-size:12px; color:#444; margin-top:8px; }
+.tags{ margin-top:8px; }
+.tags a{ font-size:12px; margin-right:6px; color:#0066cc; }
+
+/* ── PDF Results ── */
+.pdf-section-label{
+    font-size:16px; font-weight:700; color:#111827;
+    border-left:4px solid #0f766e; padding-left:12px;
+    margin:32px 0 14px; display:flex; align-items:center; gap:10px;
+}
+.pdf-count-badge{
+    background:#f0fdf9; border:1px solid #6ee7b7;
+    color:#065f46; border-radius:20px;
+    padding:2px 10px; font-size:12px; font-weight:700;
+}
+.pdf-group{
+    background:#fff; border:1px solid #e0f2fe;
+    border-radius:12px; padding:16px 20px; margin-bottom:14px;
+}
+.pdf-group-title{
+    font-size:15px; font-weight:700; color:#0369a1;
+    margin-bottom:12px; display:flex; align-items:center; gap:10px;
+}
+.pdf-group-title a{ color:inherit; text-decoration:none; }
+.pdf-group-title a:hover{ text-decoration:underline; }
+.pdf-line-count{ font-size:12px; font-weight:400; color:#64748b; }
+.pdf-table{ width:100%; border-collapse:collapse; font-size:14px; }
+.pdf-table th{
+    background:#f8fafc; padding:8px 12px;
+    text-align:left; font-size:12px; font-weight:700;
+    color:#6b7280; border-bottom:2px solid #e2e8f0;
+}
+.pdf-table td{ padding:8px 12px; border-bottom:1px solid #f1f5f9; vertical-align:top; }
+.pdf-table .row-odd td{ background:#f8fafc; }
+.cell-center{ text-align:center; }
+.text-muted{ color:#9ca3af; }
+.page-badge{
+    display:inline-block; background:#dbeafe;
+    color:#1e40af; border-radius:6px;
+    padding:2px 8px; font-weight:700; font-size:12px;
+}
+.line-text{ line-height:1.6; color:#1e293b; }
+.ocr-badge{
+    display:inline-block; background:#fef9c3;
+    color:#92400e; font-size:10px; font-weight:700;
+    padding:1px 6px; border-radius:6px; margin-left:6px; vertical-align:middle;
+}
+.btn-goto{
+    display:inline-block; background:#f0fdf9;
+    border:1px solid #6ee7b7; color:#065f46;
+    padding:4px 10px; border-radius:7px;
+    font-size:12px; font-weight:600; text-decoration:none; white-space:nowrap;
+}
+.btn-goto:hover{ background:#065f46; color:#fff; }
+mark{ background:#fef08a; border-radius:3px; padding:0 2px; }
+
+/* ── PDF Toggle ── */
+.pdf-toggle{
+    display:flex; align-items:center; gap:8px;
+    cursor:pointer; user-select:none;
+    font-size:13px; color:#0f766e; font-weight:600;
+}
+.pdf-toggle input{ display:none; }
+.pdf-toggle-track{
+    width:40px; height:22px; background:#d1d5db;
+    border-radius:11px; position:relative; transition:.2s;
+}
+.pdf-toggle input:checked ~ .pdf-toggle-track{ background:#0f766e; }
+.pdf-toggle-thumb{
+    position:absolute; top:3px; left:3px;
+    width:16px; height:16px; background:#fff;
+    border-radius:50%; transition:.2s;
+}
+.pdf-toggle input:checked ~ .pdf-toggle-track .pdf-toggle-thumb{ left:21px; }
+.pdf-empty{ background:#f9fafb; border:1px dashed #d1d5db; border-radius:10px; padding:20px; text-align:center; color:#9ca3af; font-size:14px; }
+</style>
+
+<div class="projects-page">
+<div class="projects-heading">
+  <div>
+    <span class="eyebrow">PROJECT REPOSITORY</span>
+    <h1 class="brand">รายการโปรเจกต์ทั้งหมด</h1>
+    <p>ค้นหาและสำรวจผลงานโครงงานนักศึกษาจากทุกคณะและทุกสาขา</p>
+  </div>
+</div>
+
+<!-- SEARCH + FILTER -->
+<form class="search-bar projects-search" method="get" action="{{ 'projects'|link }}">
+
+    <input type="text"
+           name="q"
+           value="{{ search.q ?? '' }}"
+           placeholder="ค้นหาโปรเจกต์..." />
+
+    <select name="faculty" id="facultySelect" onchange="loadMajors(this.value)">
+        <option value="">ทุกคณะ</option>
+        {% for f in faculty_list %}
+            <option value="{{ f.name }}" data-id="{{ f.id }}"
+                {% if search.faculty == f.name %}selected{% endif %}>
+                {{ f.name }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <select name="major" id="majorSelect">
+        <option value="">ทุกสาขา</option>
+        {% if search.major %}
+            <option value="{{ search.major }}" selected>{{ search.major }}</option>
+        {% endif %}
+    </select>
+
+    <select name="year">
+        <option value="">ทุกปี</option>
+        {% for y in year_list %}
+            <option value="{{ y }}"
+                {% if search.year == y %}selected{% endif %}>
+                {{ y }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <select name="semester">
+        <option value="">ทุกภาคเรียน</option>
+        <option value="1" {% if search.semester == '1' %}selected{% endif %}>ภาคเรียนที่ 1</option>
+        <option value="2" {% if search.semester == '2' %}selected{% endif %}>ภาคเรียนที่ 2</option>
+        <option value="3" {% if search.semester == '3' %}selected{% endif %}>ภาคฤดูร้อน</option>
+    </select>
+
+    <select name="sort" onchange="this.form.submit()">
+        <option value="">ใหม่ล่าสุด</option>
+        <option value="views" {% if search.sort == 'views' %}selected{% endif %}>เข้าชมมากสุด</option>
+        <option value="likes" {% if search.sort == 'likes' %}selected{% endif %}>ถูกใจมากสุด</option>
+    </select>
+
+    <button type="submit">ค้นหา</button>
+
+    {% if pdf_search_enabled is defined %}
+    <label class="pdf-toggle" title="เปิด/ปิด ค้นหาในเนื้อหา PDF">
+        <input type="checkbox" name="pdf" value="1"
+               {% if pdf_search_active %}checked{% endif %}
+               onchange="this.form.submit()">
+        <span class="pdf-toggle-label">🔍 ค้นหาใน PDF</span>       
+        <span class="pdf-toggle-track">
+            <span class="pdf-toggle-thumb"></span>
+        </span>
+    </label>
+    {% endif %}
+
+</form>
+
+<div class="results-heading">
+  <span>ผลงานโครงงาน</span>
+  {% if projects is defined %}<small>{{ projects|length }} รายการ</small>{% endif %}
+</div>
+
+{# ══════════ โปรเจกต์ ══════════ #}
+{% if projects is defined and projects|length > 0 %}
+<div class="projects-grid">
+    {% for p in projects %}
+        <div class="project-card">
+            <a href="{{ ('projects/' ~ p.slug)|link }}">
+                <strong>{{ p.title }}</strong>
+                <p>{{ (p.description ?? '')|slice(0,100) }}</p>
+                {% if p.tags %}
+                <div class="project-tags">
+                    {% for t in p.tags %}
+                        <span class="tag">#{{ t }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <div class="project-meta">
+                    ดู {{ p.view_count ?? 0 }} ครั้ง
+                   | ชอบ {{ p.like_count ?? 0 }}
+                   | ไม่ชอบ {{ p.dislike_count ?? 0 }}
+                </div>
+            </a>
+            <div class="meta">
+                {{ p.faculty ?? '' }}
+                {% if p.major %} | {{ p.major }}{% endif %}
+                {% if p.academic_year %} | ปี {{ p.academic_year }}{% endif %}
+                {% if p.semester %} | ภาค {{ p.semester }}{% endif %}
+            </div>
+        </div>
+    {% endfor %}
+</div>
+{% else %}
+<p style="color:#888">ไม่พบโปรเจกต์ที่ตรงกับเงื่อนไข</p>
+{% endif %}
+
+{# ══════════ PDF Results (แสดงเมื่อ pdf_search_enabled=true และมี q) ══════════ #}
+{% if pdf_search_active and search.q %}
+
+<div class="pdf-section-label">
+    📄 ผลลัพธ์จากไฟล์ PDF
+    <span class="pdf-count-badge">{{ pdf_hits|length }}</span>
+</div>
+
+{% if pdf_search_error is defined %}
+<div style="background:#fee2e2;border:1px solid #fca5a5;border-radius:8px;padding:12px;margin-bottom:12px;font-size:13px;color:#991b1b;">
+    ⚠️ {{ pdf_search_error }}
+</div>
+{% endif %}
+
+{% if pdf_hits|length > 0 %}
+    {% for proj in pdf_hits %}
+    <div class="pdf-group">
+        <div class="pdf-group-title">
+            📂 <a href="{{ ('projects/' ~ proj.slug)|link }}">{{ proj.title }}</a>
+            <span class="pdf-line-count">{{ proj.lines|length }} บรรทัดที่พบ</span>
+        </div>
+        <table class="pdf-table">
+            <thead>
+                <tr>
+                    <th style="width:70px">หน้า</th>
+                    <th style="width:60px">บรรทัด</th>
+                    <th>ข้อความ</th>
+                    <th style="width:90px"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for line in proj.lines %}
+                <tr class="{{ loop.index is odd ? 'row-odd' : '' }}">
+                    <td class="cell-center"><span class="page-badge">{{ line.page }}</span></td>
+                    <td class="cell-center text-muted">{{ line.line }}</td>
+                    <td class="line-text">
+                        {{ line.text|raw }}
+                        {% if line.is_ocr %}<span class="ocr-badge">OCR</span>{% endif %}
+                    </td>
+                    <td class="cell-center">
+                        <a class="btn-goto"
+                           href="{{ base_url }}/projects/{{ proj.slug }}#pdf_page={{ line.page }}"
+                           target="_blank">ไปหน้านี้ →</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endfor %}
+{% else %}
+    <div class="pdf-empty">ไม่พบข้อความใน PDF ที่ตรงกัน</div>
+{% endif %}
+
+{% endif %}
+
+</div>
+
+<script>
+const BASE_URL = "{{ base_url }}";
+const facultySelect = document.getElementById("facultySelect");
+const majorSelect   = document.getElementById("majorSelect");
+const currentMajor  = "{{ search.major|default('') }}";
+
+async function loadMajors(facultyName) {
+    majorSelect.innerHTML = '<option value="">ทุกสาขา</option>';
+    if (!facultyName) return;
+
+    // หา faculty_id จาก data-id ของ option ที่เลือก
+    const opt = facultySelect.querySelector(`option[value="${CSS.escape(facultyName)}"]`);
+    const fid = opt ? opt.dataset.id : '';
+    if (!fid) return;
+
+    try {
+        const res  = await fetch(BASE_URL + '/?action=get_majors&faculty_id=' + fid);
+        const data = await res.json();
+        data.forEach(m => {
+            const o = document.createElement('option');
+            o.value       = m.name;
+            o.textContent = m.name;
+            if (m.name === currentMajor) o.selected = true;
+            majorSelect.appendChild(o);
+        });
+    } catch(e) {}
+}
+
+// โหลด majors ตอนเปิดหน้า ถ้าเลือกคณะไว้แล้ว
+if (facultySelect.value) loadMajors(facultySelect.value);
+</script>
+
+{% endblock %}

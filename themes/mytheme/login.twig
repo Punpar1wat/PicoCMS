@@ -1,0 +1,230 @@
+{% extends "index.twig" %}
+
+{% block content %}
+
+{% if login_error %}
+<div class="alert-box alert-error">
+    {{ login_error }}
+</div>
+{% endif %}
+
+{% if session.register_success %}
+<div class="alert-box alert-success">
+    {{ session.register_success }}
+</div>
+{% endif %}
+
+{% if session.register_error %}
+<script>alert("{{ session.register_error }}");</script>
+{% endif %}
+
+{% if session.register_success %}
+<script>alert("{{ session.register_success }}");</script>
+{% endif %}
+
+{% set showRegister = _GET.register ?? false %}
+
+<style>
+.auth-wrapper{
+    max-width:520px;
+    margin:40px auto;
+    background:#fff;
+    padding:30px;
+    border-radius:16px;
+    box-shadow:0 10px 30px rgba(0,0,0,.08);
+}
+.auth-tabs{
+    display:flex;
+    gap:10px;
+    margin-bottom:20px;
+}
+.auth-tabs button{
+    flex:1;
+    padding:10px;
+    border-radius:10px;
+    border:1px solid #ddd;
+    background:#f9f9f9;
+    cursor:pointer;
+    font-weight:500;
+}
+.auth-tabs button.active{
+    background:#14b8a6;
+    color:white;
+    border-color:#14b8a6;
+}
+form{
+    display:grid;
+    gap:10px;
+}
+input, select{
+    padding:8px;
+    border-radius:8px;
+    border:1px solid #ccc;
+}
+button[type="submit"]{
+    padding:10px;
+    border-radius:10px;
+    border:none;
+    background:#0f766e;
+    color:white;
+    font-weight:600;
+    cursor:pointer;
+}
+.form-hint{
+    font-size:12px;
+    color:#777;
+}
+</style>
+
+<div class="auth-wrapper">
+
+<h2 style="margin-bottom:20px;">เข้าใช้งานระบบคลังโปรเจกต์</h2>
+
+<div class="auth-tabs">
+    <button type="button"
+        id="tab-login"
+        class="{{ not showRegister ? 'active' }}">
+        เข้าสู่ระบบ
+    </button>
+    <button type="button"
+        id="tab-register"
+        class="{{ showRegister ? 'active' }}">
+        สมัครสมาชิก
+    </button>
+</div>
+
+<!-- LOGIN -->
+<div id="panel-login"
+     style="display: {{ showRegister ? 'none' : 'block' }};">
+
+    <form method="post" action="{{ form_action }}">
+        <input type="hidden" name="action" value="login">
+
+        <label>ID</label>
+        <input type="text" name="student_id" required>
+
+        <label>รหัสผ่าน</label>
+        <input type="password" name="password" required>
+
+        <button type="submit">เข้าสู่ระบบ</button>
+        
+        <hr style="margin:16px 0;">
+
+        <a href="{{ 'google-login'|link }}" class="google-btn">
+            🔵 เข้าสู่ระบบด้วย Google
+        </a>
+        <small class="form-hint">
+            เข้าสู่ระบบด้วย Google นั้นสำหรับ @mail.rmutk.ac.th เท่านั้น
+        </small>
+    </form>
+
+</div>
+
+<!-- REGISTER -->
+<div id="panel-register"
+     style="display: {{ showRegister ? 'block' : 'none' }};">
+
+    <form method="post" action="{{ form_action }}">
+        <input type="hidden" name="action" value="register">
+
+        <label>ID</label>
+        <input type="text"
+            name="student_id"
+            pattern="[A-Za-z0-9]{10,}"
+            minlength="10"
+            required>
+        <small class="form-hint">
+            อย่างน้อย 10 ตัวอักษร ภาษาอังกฤษและตัวเลขเท่านั้น
+        </small>
+
+        <label>ชื่อ</label>
+        <input type="text" name="stdname" required>
+
+        <label>นามสกุล</label>
+        <input type="text" name="surname" required>
+
+        <label>เพศ</label>
+        <select name="gender" required>
+            <option value="">เลือกเพศ</option>
+            <option value="male">ชาย</option>
+            <option value="female">หญิง</option>
+            <option value="other">อื่น ๆ</option>
+        </select>
+
+        <label>รหัสผ่าน</label>
+        <input type="password"
+            name="password"
+            pattern="[A-Za-z0-9]{8,}"
+            minlength="8"
+            required>
+        <small class="form-hint">
+            อย่างน้อย 8 ตัวอักษร ภาษาอังกฤษและตัวเลขเท่านั้น
+        </small>
+
+        <label>ยืนยันรหัสผ่าน</label>
+        <input type="password"
+            name="confirm_password"
+            required>
+
+        <label>Email</label>
+        <input type="email" name="email" required>
+
+        <label>เบอร์โทร</label>
+        <input type="text"
+            name="phone"
+            pattern="[0-9]{1,10}"
+            maxlength="10"
+            required>
+        <small class="form-hint">
+            ตัวเลขเท่านั้น ไม่เกิน 10 หลัก
+        </small>
+
+        <button type="submit">สมัครสมาชิก</button>
+    </form>
+
+</div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+(function(){
+
+    const loginTab = document.getElementById("tab-login");
+    const regTab   = document.getElementById("tab-register");
+    const loginPanel = document.getElementById("panel-login");
+    const regPanel   = document.getElementById("panel-register");
+
+    loginTab.addEventListener("click", function(){
+        loginPanel.style.display = "block";
+        regPanel.style.display = "none";
+        loginTab.classList.add("active");
+        regTab.classList.remove("active");
+        history.replaceState(null, "", "?");
+    });
+
+    regTab.addEventListener("click", function(){
+        loginPanel.style.display = "none";
+        regPanel.style.display = "block";
+        regTab.classList.add("active");
+        loginTab.classList.remove("active");
+        history.replaceState(null, "", "?register=1");
+    });
+
+})();
+</script>
+
+
+<script>
+setTimeout(function(){
+    var alert = document.querySelector('.alert-box');
+    if(alert){
+        alert.style.opacity = '0';
+        alert.style.transition = '0.3s';
+        setTimeout(()=>alert.remove(),300);
+    }
+},3000);
+</script>
+{% endblock %}
