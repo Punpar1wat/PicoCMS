@@ -15,21 +15,13 @@
 
 <div class="detail-card">
 
-    <!-- TITLE + STATS -->
+    <!-- TITLE -->
     <div class="detail-header">
         <div>
             <h2 class="detail-title">{{ p.title }}</h2>
             <div class="detail-by">
                 โดย {{ p.owner_name ?? p.student ?? 'ไม่ทราบชื่อ' }}
             </div>
-        </div>
-        <div class="stat-row">
-            <span class="stat">👁 {{ p.view_count ?? 0 }}</span>
-            <span class="stat">👍 {{ p.like_count ?? 0 }}</span>
-            <span class="stat">👎 {{ p.dislike_count ?? 0 }}</span>
-            {% if avg_rating %}
-            <span class="stat stat-star">⭐ {{ avg_rating }}/5</span>
-            {% endif %}
         </div>
     </div>
 

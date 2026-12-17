@@ -10,86 +10,24 @@
   background:linear-gradient(135deg,#f6fffd,#e8fbf7);
   border-radius:20px;
 }
-
-.home-hero h1{
-  margin:0 0 12px 0;
-  font-size:36px;
-  font-weight:700;
-}
-
-.home-hero p{
-  margin:0 0 28px 0;
-  color:#555;
-  font-size:16px;
-}
-
-.home-cta{
-  display:flex;
-  gap:14px;
-  justify-content:center;
-  flex-wrap:wrap;
-}
-
-.btn-hero-primary{
-  padding:14px 28px;
-  background:#0f766e;
-  color:#fff;
-  border-radius:12px;
-  font-weight:700;
-  font-size:15px;
-  text-decoration:none;
-  transition:.2s;
-}
+.home-hero h1{ margin:0 0 12px 0; font-size:36px; font-weight:700; }
+.home-hero p{ margin:0 0 28px 0; color:#555; font-size:16px; }
+.home-cta{ display:flex; gap:14px; justify-content:center; flex-wrap:wrap; }
+.btn-hero-primary{ padding:14px 28px; background:#0f766e; color:#fff; border-radius:12px; font-weight:700; font-size:15px; text-decoration:none; transition:.2s; }
 .btn-hero-primary:hover{ background:#0d9488; }
-
-.btn-hero-outline{
-  padding:14px 28px;
-  background:#fff;
-  color:#0f766e;
-  border:2px solid #0f766e;
-  border-radius:12px;
-  font-weight:700;
-  font-size:15px;
-  text-decoration:none;
-  transition:.2s;
-}
+.btn-hero-outline{ padding:14px 28px; background:#fff; color:#0f766e; border:2px solid #0f766e; border-radius:12px; font-weight:700; font-size:15px; text-decoration:none; transition:.2s; }
 .btn-hero-outline:hover{ background:#f0fdf9; }
-
-.cards{
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
-  gap:20px;
-}
-
-.card{
-  border-radius:16px;
-  padding:18px;
-  background:#fff;
-  transition:.25s ease;
-  border:1px solid #f0f0f0;
-}
-
-.card:hover{
-  transform:translateY(-4px);
-  box-shadow:0 12px 30px rgba(0,0,0,.08);
-}
-
-.card h3{
-  margin:0 0 8px 0;
-  font-size:18px;
-}
-
-.card p{
-  color:#666;
-  font-size:14px;
-}
+.cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:20px; }
+.card{ border-radius:16px; padding:18px; background:#fff; transition:.25s ease; border:1px solid #f0f0f0; }
+.card:hover{ transform:translateY(-4px); box-shadow:0 12px 30px rgba(0,0,0,.08); }
+.card h3{ margin:0 0 8px 0; font-size:18px; }
+.card p{ color:#666; font-size:14px; }
 </style>
 
 <!-- HERO -->
 <section class="home-hero">
   <h1>คลังโปรเจกต์นักศึกษา</h1>
   <p>ค้นหาและกรองโปรเจกต์ตามปีการศึกษา ภาคเรียน และคณะได้ทันที</p>
-
   <div class="home-cta">
     <a class="btn-hero-primary" href="{{ 'projects'|link }}">🔍 ค้นหาโปรเจกต์</a>
     <a class="btn-hero-outline" href="{{ 'create-projects'|link }}">+ ส่งโปรเจกต์ของฉัน</a>
@@ -99,7 +37,6 @@
 <!-- FEATURED -->
 <section class="home-section">
 <h2 class="brand">โปรเจกต์ที่น่าสนใจ 🤩</h2>
-
 {% if featured_projects is defined and featured_projects|length > 0 %}
 <div class="cards">
 {% for p in featured_projects %}

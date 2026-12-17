@@ -380,6 +380,125 @@ button:active, a:active { transform:scale(.98); }
 .projects-page .meta { margin-top:12px !important; padding-top:12px; border-top:1px solid #f0f0f5; }
 .projects-page .project-card:hover { border-color:#b9d8ff !important; }
 
+/* Full-width repository rows: keep each result aligned with the search panel. */
+.projects-page .projects-grid {
+  display:grid !important;
+  grid-template-columns:1fr !important;
+  gap:14px !important;
+}
+.projects-page .project-card {
+  min-height:0 !important;
+  display:grid !important;
+  grid-template-columns:minmax(0, 1fr) minmax(220px, auto);
+  align-items:center;
+  column-gap:24px;
+  padding:18px 24px !important;
+}
+.projects-page .project-card > a {
+  display:grid !important;
+  grid-template-columns:minmax(220px, 1.15fr) minmax(0, 2fr) auto;
+  align-items:center;
+  gap:14px 24px;
+}
+.projects-page .project-card > a .project-tags,
+.projects-page .project-card > a .project-meta { margin:0 !important; }
+.projects-page .project-card strong,
+.projects-page .project-card p { min-height:0 !important; }
+.projects-page .project-card p { margin:0 !important; }
+.projects-page .project-card .project-tags,
+.projects-page .project-card .meta { margin-top:0 !important; }
+
+/* ios.css loads after index.twig, so theme-switch colors need an explicit override. */
+.theme-floating .switch-track { background:#ff7043 !important; }
+body.dark .theme-floating .switch-track { background:#1e3c72 !important; }
+.theme-floating .switch-thumb { background:#fff !important; }
+
+/* Complete dark theme. The switch itself is in index.twig, while most page
+   surfaces are styled here, so both layers must share the same state. */
+body.dark {
+  --ios-bg:#0f1115;
+  --ios-card:rgba(29,32,39,.96);
+  --ios-line:#363b46;
+  --ios-text:#f3f4f6;
+  --ios-muted:#a7adb8;
+  background:var(--ios-bg) !important;
+  color:var(--ios-text) !important;
+}
+html:has(body.dark),
+body.dark,
+body.dark #main,
+body.dark #main.container,
+body.dark footer,
+body.dark .container { background:#0f1115 !important; }
+body.dark .navbar { background:rgba(24,27,34,.94) !important; border-bottom-color:#363b46 !important; }
+body.dark .nav-links a,
+body.dark .btn-link,
+body.dark .nav-right a { color:#f3f4f6 !important; }
+body.dark #header,
+body.dark #main,
+body.dark #footer { color:var(--ios-text) !important; }
+body.dark h1, body.dark h2, body.dark h3, body.dark h4,
+body.dark h5, body.dark h6, body.dark .brand,
+body.dark .results-heading,
+body.dark .projects-heading p,
+body.dark .project-card strong { color:var(--ios-text) !important; }
+body.dark .projects-search,
+body.dark .project-card,
+body.dark .pdf-group,
+body.dark .card,
+body.dark .detail-card,
+body.dark .profile-card,
+body.dark .review-card { background:var(--ios-card) !important; border-color:var(--ios-line) !important; }
+body.dark .projects-search input,
+body.dark .projects-search select,
+body.dark .project-card p,
+body.dark .project-meta,
+body.dark .meta { color:var(--ios-muted) !important; }
+body.dark .projects-search input,
+body.dark .projects-search select { background:#191c23 !important; border-color:var(--ios-line) !important; }
+
+/* Result hierarchy: title + faculty metadata on top, detail and tags below. */
+.projects-page .project-card { align-items:start !important; }
+.projects-page .project-card > a {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:start;
+  column-gap:20px;
+}
+.projects-page .project-card > a strong {
+  grid-column:1 / -1;
+  display:block;
+  margin:0 0 8px !important;
+}
+.projects-page .project-card > a p {
+  grid-column:1;
+  display:block;
+  margin:0 !important;
+}
+.projects-page .project-card > a .project-tags {
+  grid-column:2;
+  grid-row:2;
+  margin:0 !important;
+  align-self:start;
+  white-space:nowrap;
+}
+.projects-page .project-card > a .project-meta {
+  grid-column:1 / -1;
+  margin-top:12px !important;
+}
+.projects-page .project-card > .meta { padding-top:2px; white-space:nowrap; }
+
+@media (max-width:600px) {
+  .projects-page .project-card {
+    display:block !important;
+    padding:18px !important;
+  }
+  .projects-page .project-card > a { display:block !important; }
+  .projects-page .project-card > a .project-tags { margin-top:10px !important; white-space:normal; }
+  .projects-page .project-card p { margin:10px 0 14px !important; }
+  .projects-page .project-card > .meta { padding-top:12px; white-space:normal; }
+}
+
 @media (max-width: 900px) {
   .projects-search { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
   .projects-search input[type="text"] { grid-column:1 / -1; }

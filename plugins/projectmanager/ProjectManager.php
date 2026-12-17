@@ -126,7 +126,7 @@ class ProjectManager extends AbstractPicoPlugin
     {
         
         if (session_status() === PHP_SESSION_NONE) session_start();
-        $dsn = "mysql:host=localhost;dbname=cms;charset=utf8mb4";
+        $dsn = "mysql:host=127.0.0.1;port=3306;dbname=cms;charset=utf8mb4";
         $user = "root";
         $pass = "";
 
@@ -527,7 +527,7 @@ class ProjectManager extends AbstractPicoPlugin
 
                 // ===== INDEX PDF =====
                 if ($pdfPath) {
-                    require_once __DIR__ . '/SearchPlugin/PdfIndexer.php';
+                    require_once dirname(__DIR__) . '/SearchPlugin/PdfIndexer.php';
                     $abs = dirname(__DIR__, 2) . $pdfPath;
                     PdfIndexer::index($this->pdo, $slug, $abs);
                 }
@@ -687,7 +687,7 @@ class ProjectManager extends AbstractPicoPlugin
             $this->saveProjectImages($slug);
                 // ===== RE-INDEX PDF ถ้ามีการเปลี่ยนไฟล์ =====
                 if (!empty($_FILES['pdf']['name'])) {
-                    require_once __DIR__ . '/SearchPlugin/PdfIndexer.php';
+                    require_once dirname(__DIR__) . '/SearchPlugin/PdfIndexer.php';
                     $abs = dirname(__DIR__, 2) . $pdfPath;
                     PdfIndexer::index($pdo, $slug, $abs);
                 }
