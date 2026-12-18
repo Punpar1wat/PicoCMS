@@ -1,6 +1,8 @@
 <?php
 
 require_once __DIR__ . '/PdfIndexer.php';
+require_once __DIR__ . '/SearchEngine.php';
+require_once __DIR__ . '/EmbeddingService.php';
 
 class SearchPlugin extends AbstractPicoPlugin
 {
@@ -54,6 +56,13 @@ class SearchPlugin extends AbstractPicoPlugin
 
     public function onRequestUrl(&$url)
     {
+        if ($url === 'search/reindex-embeddings' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+            if (!UserHelper::isAdmin()) { http_response_code(403); exit; }
+            if (!EmbeddingService::configured()) { echo json_encode(['ok'=>false,'msg'=>'ไม่ได้ตั้งค่า embedding endpoint']); exit; }
+            $pdo = $this->db(); $rows = $pdo->query('SELECT slug,title,description FROM projects')->fetchAll(); $count = 0;
+            foreach ($rows as $project) { $text = EmbeddingService::text($project); $vector = EmbeddingService::embed($text); if ($vector) { EmbeddingService::save($pdo, $project['slug'], $text, $vector); $count++; } }
+            echo json_encode(['ok'=>true,'indexed'=>$count]); exit;
+        }
         /* ── AJAX: re-index single project (admin only) ── */
         if ($url === 'search/reindex' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!UserHelper::isAdmin()) { http_response_code(403); exit; }
@@ -126,8 +135,19 @@ class SearchPlugin extends AbstractPicoPlugin
 
         /* ── PDF Search — JOIN projects เพื่อกรอง filter เดียวกัน ── */
         try {
-            $pdfRows = $this->searchPdfIndex($pdo, $q, $faculty, $major, $year, $semester);
-            $pdfRows = array_merge($pdfRows, $this->searchImageIndex($pdo, $q, $faculty, $major, $year, $semester));
+            $pdfRows = [];
+            foreach (SearchEngine::variants($pdo, $q) as $variant) {
+                $pdfRows = array_merge($pdfRows,
+                    $this->searchPdfIndex($pdo, $variant, $faculty, $major, $year, $semester),
+                    $this->searchImageIndex($pdo, $variant, $faculty, $major, $year, $semester)
+                );
+            }
+            $unique = [];
+            foreach ($pdfRows as $row) {
+                $key = ($row['project_slug'] ?? '') . '|' . ($row['page_number'] ?? 0) . '|' . ($row['line_number'] ?? 0) . '|' . ($row['line_text'] ?? '');
+                $unique[$key] = $row;
+            }
+            $pdfRows = array_values($unique);
 
             $grouped = [];
             foreach ($pdfRows as $row) {
@@ -213,11 +233,11 @@ class SearchPlugin extends AbstractPicoPlugin
             if ($year !== '') { $filterSql .= ' AND p.academic_year = ?'; $params[] = $year; }
             if ($semester !== '') { $filterSql .= ' AND p.semester = ?'; $params[] = $semester; }
             $stmt = $pdo->prepare("SELECT i.project_slug, COALESCE(i.page_number, 1) page_number,
-                    0 line_number, i.ocr_text line_text, 1 is_ocr
+                    0 line_number, CONCAT_WS(' — ', i.ocr_text, i.caption) line_text, 1 is_ocr
                 FROM project_images i JOIN projects p ON p.slug = i.project_slug
-                WHERE i.ocr_text IS NOT NULL AND i.ocr_text <> '' AND i.ocr_text LIKE ?
+                WHERE (i.ocr_text LIKE ? OR i.caption LIKE ?)
                 $filterSql ORDER BY i.project_slug, i.page_number LIMIT 200");
-            $stmt->execute(array_merge(['%' . $q . '%'], $params));
+            $stmt->execute(array_merge(['%' . $q . '%', '%' . $q . '%'], $params));
             return $stmt->fetchAll();
         } catch (Throwable $e) {
             return [];

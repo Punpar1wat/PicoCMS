@@ -76,21 +76,6 @@
     </div>
     {% endif %}
 
-    {% if project_images is defined and project_images|length > 0 %}
-    <div class="section">
-        <h3>🖼️ รูปภาพและแผนภาพในโครงงาน</h3>
-        <div class="project-images">
-            {% for img in project_images %}
-            <figure class="project-image-card">
-                <img src="{{ base_url ~ img.image_path }}" alt="{{ img.caption|default('รูปภาพโครงงาน') }}" loading="lazy">
-                <figcaption>{{ img.caption|default('รูปภาพโครงงาน') }}{% if img.page_number %} · หน้า {{ img.page_number }}{% endif %}</figcaption>
-                {% if img.ocr_text %}<details><summary>ข้อความจากภาพ (OCR)</summary><p>{{ img.ocr_text }}</p></details>{% endif %}
-            </figure>
-            {% endfor %}
-        </div>
-    </div>
-    {% endif %}
-
     <!-- PDF VIEWER -->
     {% if p.pdf_url %}
     <div class="section" id="pdf-section">
@@ -114,6 +99,58 @@
             <button type="button" id="pdf-next" onclick="nextPage()" class="btn-page">ถัดไป</button>
         </div>
     </div>
+    {% endif %}
+
+    {% if project_images is defined and project_images|length > 0 %}
+    <div class="section image-gallery-section">
+        <div class="image-gallery-heading">
+            <h3>🖼️ รูปภาพและแผนภาพในโครงงาน</h3>
+            <button type="button" id="image-gallery-toggle" class="image-gallery-toggle" aria-label="แสดงหรือซ่อนรูปภาพ" aria-expanded="false">
+                <span class="image-toggle-track"><span class="image-toggle-thumb"></span></span>
+            </button>
+        </div>
+        <div id="image-gallery-content" class="image-gallery-content" hidden>
+        <label class="image-picker-label" for="project-image-picker">เลือกภาพที่ต้องการดู</label>
+        <select id="project-image-picker" class="project-image-picker">
+            {% for img in project_images %}
+            <option value="project-image-{{ loop.index }}">{{ img.caption|default('รูปภาพโครงงาน ' ~ loop.index) }}{% if img.page_number %} · หน้า {{ img.page_number }}{% endif %}</option>
+            {% endfor %}
+        </select>
+        <div class="project-image-viewer">
+            {% for img in project_images %}
+            <figure class="project-image-card project-image-panel" id="project-image-{{ loop.index }}">
+                <img src="{{ base_url ~ img.image_path }}" alt="{{ img.caption|default('รูปภาพโครงงาน') }}" loading="lazy">
+                <figcaption>{{ img.caption|default('รูปภาพโครงงาน') }}{% if img.page_number %} · หน้า {{ img.page_number }}{% endif %}</figcaption>
+                {% if img.ocr_text %}<details><summary>ข้อความจากภาพ (OCR)</summary><p>{{ img.ocr_text }}</p></details>{% endif %}
+            </figure>
+            {% endfor %}
+        </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if project_images is defined and project_images|length > 0 %}
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const galleryToggle = document.getElementById('image-gallery-toggle');
+        const galleryContent = document.getElementById('image-gallery-content');
+        const picker = document.getElementById('project-image-picker');
+        const panels = document.querySelectorAll('.project-image-panel');
+        function showImage(id) {
+            panels.forEach(panel => panel.hidden = panel.id !== id);
+        }
+        if (picker) {
+            showImage(picker.value);
+            picker.addEventListener('change', () => showImage(picker.value));
+        }
+        galleryToggle?.addEventListener('click', function () {
+            const open = galleryContent.hidden;
+            galleryContent.hidden = !open;
+            galleryToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            galleryToggle.classList.toggle('is-open', open);
+        });
+    });
+    </script>
     {% endif %}
 
     <!-- EDIT / DELETE -->
@@ -368,12 +405,24 @@ function showPdfError(error) {
 .section{ margin-top:22px; }
 .section h3{ font-size:15px; font-weight:700; margin-bottom:10px; color:#111827; }
 .description{ line-height:1.75; color:#374151; }
-.project-images{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.image-picker-label{display:block;font-size:13px;font-weight:600;color:#6b7280;margin:0 0 6px}
+.image-gallery-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:10px}
+.image-gallery-heading h3{margin:0}
+.image-gallery-toggle{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;color:#0f766e;font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:3px 0}
+.image-toggle-track{position:relative;width:42px;height:24px;border-radius:14px;background:#d1d5db;transition:.25s}
+.image-toggle-thumb{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.25s}
+.image-gallery-toggle.is-open .image-toggle-track{background:#0f766e}
+.image-gallery-toggle.is-open .image-toggle-thumb{left:21px}
+.image-gallery-content{padding-top:2px}
+.project-image-picker{width:100%;padding:10px 12px;border:1px solid #d1d5db;border-radius:9px;background:#fff;color:#111827;font:inherit;font-size:14px}
+.project-image-viewer{margin-top:14px}
+.project-image-panel[hidden]{display:none}
 .project-image-card{margin:0;border:1px solid #e5e7eb;border-radius:12px;padding:10px;background:#fafafa}
-.project-image-card img{display:block;width:100%;max-height:300px;object-fit:contain;border-radius:8px;background:#fff}
+.project-image-card img{display:block;width:100%;max-height:620px;object-fit:contain;border-radius:8px;background:#fff}
 .project-image-card figcaption{font-size:12px;color:#6b7280;margin-top:8px}
 .project-image-card details{font-size:12px;color:#374151;margin-top:8px}
 .project-image-card details p{white-space:pre-wrap;line-height:1.5}
+@media(max-width:600px){.image-gallery-heading{align-items:flex-start}.image-gallery-heading h3{font-size:18px}}
 .related-projects{max-width:920px;margin:26px auto 0}
 .related-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .related-card{display:flex;flex-direction:column;gap:5px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:14px;text-decoration:none;color:#111827}

@@ -169,3 +169,12 @@ CREATE TABLE IF NOT EXISTS `project_embeddings` (
     FOREIGN KEY (`project_slug`) REFERENCES `projects` (`slug`)
     ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `search_synonyms` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `term` VARCHAR(255) NOT NULL,
+  `related_terms` JSON NOT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_search_synonym_term` (`term`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

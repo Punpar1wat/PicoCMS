@@ -456,6 +456,18 @@ body.dark .project-meta,
 body.dark .meta { color:var(--ios-muted) !important; }
 body.dark .projects-search input,
 body.dark .projects-search select { background:#191c23 !important; border-color:var(--ios-line) !important; }
+body.dark .project-image-picker { background:#191c23 !important; color:var(--ios-text) !important; border-color:var(--ios-line) !important; }
+body.dark .project-image-card { background:#191c23 !important; border-color:var(--ios-line) !important; }
+body.dark .image-gallery-toggle { color:#67e8d5 !important; }
+body .image-gallery-toggle,
+body .image-gallery-toggle:hover,
+body .image-gallery-toggle:focus,
+body .image-gallery-toggle:active {
+  background:transparent !important;
+  border:0 !important;
+  box-shadow:none !important;
+  outline:0;
+}
 
 /* Result hierarchy: title + faculty metadata on top, detail and tags below. */
 .projects-page .project-card { align-items:start !important; }

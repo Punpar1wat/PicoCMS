@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/UserHelper.php';
 require_once __DIR__ . '/AdminPassive.php';
+require_once dirname(__DIR__) . '/SearchPlugin/EmbeddingService.php';
+require_once dirname(__DIR__) . '/SearchPlugin/SearchEngine.php';
 
 /*==== นาย ธีรภัทร์ เบ้ากองทอง และ นาย ปริวัฒน์ ชัยน้อย ร่วมกันสร้าง ==== */
 class ProjectManager extends AbstractPicoPlugin
@@ -863,62 +865,12 @@ class ProjectManager extends AbstractPicoPlugin
                     $semester = trim($_GET['semester'] ?? '');
                     $sort     = $_GET['sort'] ?? '';
 
-                    $sql = "
-                        SELECT 
-                            p.*,
-                            (SELECT COUNT(*) FROM project_views v 
-                            WHERE v.project_slug = p.slug) AS view_count,
-                            (SELECT COUNT(*) FROM project_reactions r 
-                            WHERE r.project_slug = p.slug AND r.type='like') AS like_count,
-                            (SELECT COUNT(*) FROM project_reactions r 
-                            WHERE r.project_slug = p.slug AND r.type='dislike') AS dislike_count
-                        FROM projects p
-                        WHERE 1=1
-                    ";
-
-                    $params = [];
-
-                    if ($q !== '') {
-                        $sql .= " AND (p.title LIKE ? OR p.description LIKE ? OR p.tags LIKE ?)";
-                        $params[] = "%$q%";
-                        $params[] = "%$q%";
-                        $params[] = "%$q%";
-                    }
-
-                    if ($faculty !== '') {
-                        $sql .= " AND p.faculty = ?";
-                        $params[] = $faculty;
-                    }
-
-                    if ($major !== '') {
-                        $sql .= " AND p.major = ?";
-                        $params[] = $major;
-                    }
-
-                    if ($year !== '') {
-                        $sql .= " AND p.academic_year = ?";
-                        $params[] = $year;
-                    }
-
-                    if ($semester !== '') {
-                        $sql .= " AND p.semester = ?";
-                        $params[] = $semester;
-                    }
-
-                    switch ($sort) {
-                        case 'views':
-                            $sql .= " ORDER BY view_count DESC";
-                            break;
-                        case 'likes':
-                            $sql .= " ORDER BY like_count DESC";
-                            break;
-                        default:
-                            $sql .= " ORDER BY p.created_at DESC";
-                    }
-
-                    $stmt = $pdo->prepare($sql);
-                    $stmt->execute($params);
-                    $projects = $stmt->fetchAll(PDO::FETCH_ASSOC);
+                    $projects = SearchEngine::projects($pdo, $q, [
+                        'faculty' => $faculty,
+                        'major' => $major,
+                        'academic_year' => $year,
+                        'semester' => $semester,
+                    ], $sort);
 
                     foreach ($projects as &$p) {
                         $p['tags']    = $p['tags']    ? json_decode($p['tags'], true)    : [];
