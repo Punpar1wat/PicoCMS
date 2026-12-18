@@ -3,6 +3,15 @@
 {% block content %}
 <h2>📁 จัดการโปรเจคทั้งหมด</h2>
 
+<section class="semantic-admin-card">
+    <div>
+        <strong>✦ Semantic Search</strong>
+        <p>{% if semantic_configured %}พร้อมใช้งานด้วย {{ semantic_model }}{% else %}ยังไม่ได้ตั้งค่า Embedding Provider{% endif %}</p>
+        <small>ดัชนีแล้ว {{ semantic_indexed|default(0) }} / {{ semantic_total|default(0) }} โครงงาน</small>
+    </div>
+    {% if semantic_configured %}<button type="button" class="btn-primary" id="reindexEmbeddings">สร้างดัชนีความหมาย</button>{% endif %}
+</section>
+
 <table class="admin-table">
 <tr>
     <th>ชื่อโปรเจค</th>
@@ -23,4 +32,19 @@
 </tr>
 {% endfor %}
 </table>
+<script>
+document.getElementById('reindexEmbeddings')?.addEventListener('click', async function () {
+    const button = this;
+    button.disabled = true;
+    button.textContent = 'กำลังประมวลผล...';
+    try {
+        const response = await fetch('{{ 'search/reindex-embeddings'|link }}', {method:'POST'});
+        const result = await response.json();
+        alert(result.ok ? 'สร้างดัชนีแล้ว ' + result.indexed + ' โครงงาน' : (result.msg || 'ไม่สามารถสร้างดัชนีได้'));
+        if (result.ok) location.reload();
+    } catch (e) { alert('ไม่สามารถเชื่อมต่อบริการ Embedding ได้'); }
+    button.disabled = false;
+    button.textContent = 'สร้างดัชนีความหมาย';
+});
+</script>
 {% endblock %}

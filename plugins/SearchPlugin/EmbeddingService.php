@@ -2,13 +2,32 @@
 
 final class EmbeddingService
 {
+    private static bool $envLoaded = false;
+
+    private static function loadLocalEnv(): void
+    {
+        if (self::$envLoaded) return;
+        self::$envLoaded = true;
+        $file = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . '.env';
+        if (!is_file($file)) return;
+        foreach (file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+            $line = trim($line);
+            if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) continue;
+            [$key, $value] = array_map('trim', explode('=', $line, 2));
+            $value = trim($value, "\\\"'");
+            if ($key !== '' && getenv($key) === false) putenv($key . '=' . $value);
+        }
+    }
+
     public static function configured(): bool
     {
+        self::loadLocalEnv();
         return (bool)(getenv('PICO_EMBEDDING_ENDPOINT') ?: '');
     }
 
     public static function model(): string
     {
+        self::loadLocalEnv();
         return getenv('PICO_EMBEDDING_MODEL') ?: 'text-embedding-3-small';
     }
 
@@ -30,7 +49,20 @@ final class EmbeddingService
 
     public static function text(array $project): string
     {
-        return trim(implode("\n", array_filter([$project['title'] ?? '', $project['description'] ?? ''])));
+        $tags = $project['tags'] ?? '';
+        if (is_string($tags)) {
+            $decoded = json_decode($tags, true);
+            $tags = is_array($decoded) ? implode(', ', $decoded) : $tags;
+        }
+        return trim(implode("\n", array_filter([
+            'ชื่อโครงงาน: ' . ($project['title'] ?? ''),
+            'รายละเอียด: ' . ($project['description'] ?? ''),
+            'คณะ: ' . ($project['faculty'] ?? ''),
+            'สาขา: ' . ($project['major'] ?? ''),
+            'แท็ก: ' . $tags,
+            'ปีการศึกษา: ' . ($project['academic_year'] ?? ''),
+            'ภาคเรียน: ' . ($project['semester'] ?? ''),
+        ])));
     }
 
     public static function save(PDO $pdo, string $slug, string $text, array $vector): void
@@ -46,5 +78,14 @@ final class EmbeddingService
         $dot = $na = $nb = 0.0;
         foreach ($a as $i => $v) { $dot += $v * $b[$i]; $na += $v * $v; $nb += $b[$i] * $b[$i]; }
         return ($na && $nb) ? $dot / (sqrt($na) * sqrt($nb)) : 0.0;
+    }
+
+    public static function indexedCount(PDO $pdo): int
+    {
+        try {
+            return (int)$pdo->query('SELECT COUNT(*) FROM project_embeddings WHERE model = ' . $pdo->quote(self::model()))->fetchColumn();
+        } catch (Throwable $e) {
+            return 0;
+        }
     }
 }

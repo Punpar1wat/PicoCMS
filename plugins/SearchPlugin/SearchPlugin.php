@@ -56,6 +56,20 @@ class SearchPlugin extends AbstractPicoPlugin
 
     public function onRequestUrl(&$url)
     {
+        if ($url === 'search/pdf-pages' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
+            $slug = preg_replace('/[^a-zA-Z0-9\-]/', '', (string)($_GET['slug'] ?? ''));
+            $q = trim((string)($_GET['q'] ?? ''));
+            $pages = [];
+            if ($slug !== '' && $q !== '') {
+                $stmt = $this->db()->prepare('SELECT DISTINCT page_number FROM pdf_text_index WHERE project_slug = ? AND line_text LIKE ? ORDER BY page_number');
+                $stmt->execute([$slug, '%' . $q . '%']);
+                $pages = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+            }
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['pages' => $pages], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
         if ($url === 'search/reindex-embeddings' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!UserHelper::isAdmin()) { http_response_code(403); exit; }
             if (!EmbeddingService::configured()) { echo json_encode(['ok'=>false,'msg'=>'ไม่ได้ตั้งค่า embedding endpoint']); exit; }
@@ -87,6 +101,15 @@ class SearchPlugin extends AbstractPicoPlugin
 
     public function onPageRendering(&$templateName, array &$twigVariables)
     {
+        if ($templateName === 'admin_projects' && UserHelper::isAdmin()) {
+            $pdo = $this->db();
+            $twigVariables['semantic_configured'] = EmbeddingService::configured();
+            $twigVariables['semantic_model'] = EmbeddingService::model();
+            $twigVariables['semantic_indexed'] = EmbeddingService::indexedCount($pdo);
+            $twigVariables['semantic_total'] = (int)$pdo->query('SELECT COUNT(*) FROM projects')->fetchColumn();
+            return;
+        }
+
         $uri       = $_SERVER['REQUEST_URI'] ?? '';
         $base      = rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? ''), '/\\');
         $cleanPath = '/' . ltrim(str_replace($base, '', parse_url($uri, PHP_URL_PATH)), '/');
@@ -100,6 +123,8 @@ class SearchPlugin extends AbstractPicoPlugin
         $twigVariables['pdf_search_enabled'] = $this->pdfSearchFeatureOn(); // แสดง toggle
         $twigVariables['pdf_search_active']  = $enabled;                    // กำลังค้นหา PDF อยู่
         $twigVariables['pdf_hits']           = [];
+        $twigVariables['semantic_search_enabled'] = EmbeddingService::configured();
+        $twigVariables['semantic_search_model'] = EmbeddingService::model();
 
         if (!$enabled) return;
 

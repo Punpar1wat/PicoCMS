@@ -83,7 +83,28 @@ class UserManager extends AbstractPicoPlugin
                     $surname = trim($_POST['surname'] ?? '');
                     $email   = trim($_POST['email'] ?? '');
                     $phone   = trim($_POST['phone'] ?? '');
+                    $address = trim($_POST['address'] ?? '');
                     $gender  = trim($_POST['gender'] ?? '');
+                    $profileImage = '';
+                    if (!empty($_FILES['profile_image']['tmp_name']) && is_uploaded_file($_FILES['profile_image']['tmp_name'])) {
+                        $file = $_FILES['profile_image'];
+                        $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+                        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+                        if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] > 5 * 1024 * 1024 || !isset($allowed[$mime])) {
+                            $_SESSION['profile_edit_error'] = 'รูปโปรไฟล์ต้องเป็น JPG, PNG หรือ WEBP และมีขนาดไม่เกิน 5 MB';
+                            $url = 'profile-edit';
+                            return;
+                        }
+                        $uploadDir = dirname(__DIR__, 2) . '/uploads/profile-images';
+                        if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+                        $filename = $_SESSION['student_id'] . '-' . bin2hex(random_bytes(8)) . '.' . $allowed[$mime];
+                        if (!move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $filename)) {
+                            $_SESSION['profile_edit_error'] = 'ไม่สามารถบันทึกรูปโปรไฟล์ได้';
+                            $url = 'profile-edit';
+                            return;
+                        }
+                        $profileImage = '/uploads/profile-images/' . $filename;
+                    }
                     $password = (string)($_POST['password'] ?? '');
                     $confirm  = (string)($_POST['confirm_password'] ?? '');
                     $id = (string)$_SESSION['student_id'];
@@ -107,12 +128,16 @@ class UserManager extends AbstractPicoPlugin
                         $_SESSION['profile_edit_error'] = $error;
                     } else {
                         if ($password !== '') {
-                            $stmt = $this->pdo->prepare('UPDATE users SET stdname=?, surname=?, email=?, phone=?, gender=?, password=? WHERE student_id=?');
-                            $stmt->execute([$stdname, $surname, $email, $phone, $gender, password_hash($password, PASSWORD_DEFAULT), $id]);
+                            $sql = 'UPDATE users SET stdname=?, surname=?, email=?, phone=?, address=?, gender=?, password=?';
+                            $params = [$stdname, $surname, $email, $phone, $address, $gender, password_hash($password, PASSWORD_DEFAULT)];
                         } else {
-                            $stmt = $this->pdo->prepare('UPDATE users SET stdname=?, surname=?, email=?, phone=?, gender=? WHERE student_id=?');
-                            $stmt->execute([$stdname, $surname, $email, $phone, $gender, $id]);
+                            $sql = 'UPDATE users SET stdname=?, surname=?, email=?, phone=?, address=?, gender=?';
+                            $params = [$stdname, $surname, $email, $phone, $address, $gender];
                         }
+                        if ($profileImage !== '') { $sql .= ', profile_image=?'; $params[] = $profileImage; }
+                        $sql .= ' WHERE student_id=?'; $params[] = $id;
+                        $stmt = $this->pdo->prepare($sql);
+                        $stmt->execute($params);
                         $_SESSION['stdname'] = $stdname;
                         $_SESSION['surname'] = $surname;
                         $_SESSION['profile_edit_success'] = 'บันทึกข้อมูลส่วนตัวเรียบร้อยแล้ว';
@@ -124,7 +149,7 @@ class UserManager extends AbstractPicoPlugin
             }
 
             // ---------- USER PROFILE ----------
-            if (preg_match('#^users/([0-9]+)$#', $url, $m)) {
+            if (preg_match('#^users/([0-9]+)(/projects)?$#', $url, $m)) {
                 $studentId = $m[1];
 
                 $dsn  = "mysql:host=localhost;dbname=cms;charset=utf8mb4";
@@ -147,7 +172,7 @@ class UserManager extends AbstractPicoPlugin
                 $this->profileUser = $u;
                 $this->isProfile   = true;
 
-                $url = 'user';
+                $url = !empty($m[2]) ? 'user-projects' : 'user';
                 return;
             }
 

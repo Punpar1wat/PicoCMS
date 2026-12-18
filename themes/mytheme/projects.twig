@@ -123,9 +123,10 @@ mark{ background:#fef08a; border-radius:3px; padding:0 2px; }
 </div>
 
 <!-- SEARCH + FILTER -->
-<form class="search-bar projects-search" method="get" action="{{ 'projects'|link }}">
+<form class="search-bar projects-search" id="projectSearchForm" method="get" action="{{ 'projects'|link }}">
 
     <input type="text"
+           id="projectSearchInput"
            name="q"
            value="{{ search.q ?? '' }}"
            placeholder="ค้นหาโปรเจกต์..." />
@@ -164,7 +165,7 @@ mark{ background:#fef08a; border-radius:3px; padding:0 2px; }
         <option value="3" {% if search.semester == '3' %}selected{% endif %}>ภาคฤดูร้อน</option>
     </select>
 
-    <select name="sort" onchange="this.form.submit()">
+    <select name="sort">
         <option value="">ใหม่ล่าสุด</option>
         <option value="views" {% if search.sort == 'views' %}selected{% endif %}>เข้าชมมากสุด</option>
         <option value="likes" {% if search.sort == 'likes' %}selected{% endif %}>ถูกใจมากสุด</option>
@@ -176,7 +177,7 @@ mark{ background:#fef08a; border-radius:3px; padding:0 2px; }
     <label class="pdf-toggle" title="เปิด/ปิด ค้นหาในเนื้อหา PDF">
         <input type="checkbox" name="pdf" value="1"
                {% if pdf_search_active %}checked{% endif %}
-               onchange="this.form.submit()">
+               >
         <span class="pdf-toggle-label">🔍 ค้นหาใน PDF</span>       
         <span class="pdf-toggle-track">
             <span class="pdf-toggle-thumb"></span>
@@ -185,15 +186,20 @@ mark{ background:#fef08a; border-radius:3px; padding:0 2px; }
     {% endif %}
 
 </form>
+<div class="search-status" id="searchStatus" role="status" aria-live="polite">
+  {% if search.q %}พบ {{ projects|length }} รายการ{% else %}พิมพ์คำค้นเพื่อเริ่มค้นหา{% endif %}
+</div>
 
+<div id="searchResultsRegion" data-result-count="{{ projects|length|default(0) }}" data-semantic="{{ semantic_search_enabled ? '1' : '0' }}">
 <div class="results-heading">
   <span>ผลงานโครงงาน</span>
   {% if projects is defined %}<small>{{ projects|length }} รายการ</small>{% endif %}
+  {% if semantic_search_enabled %}<span class="search-mode-badge search-mode-badge--semantic">✦ Semantic Search</span>{% endif %}
 </div>
 
 {# ══════════ โปรเจกต์ ══════════ #}
 {% if projects is defined and projects|length > 0 %}
-<div class="projects-grid">
+<div class="projects-grid" id="projectResultsList">
     {% for p in projects %}
         <div class="project-card">
             <a href="{{ ('projects/' ~ p.slug)|link }}">
@@ -206,21 +212,22 @@ mark{ background:#fef08a; border-radius:3px; padding:0 2px; }
                     {% endfor %}
                 </div>
                 {% endif %}
-                <div class="project-meta">
-                    ดู {{ p.view_count ?? 0 }} ครั้ง
-                   | ชอบ {{ p.like_count ?? 0 }}
-                   | ไม่ชอบ {{ p.dislike_count ?? 0 }}
-                </div>
+                {% if search.q and p.semantic_score is defined and p.semantic_score > 0 %}
+                <span class="semantic-match-badge">✦ ใกล้เคียงด้านความหมาย {{ p.semantic_score }}%</span>
+                {% endif %}
             </a>
-            <div class="meta">
-                {{ p.faculty ?? '' }}
-                {% if p.major %} | {{ p.major }}{% endif %}
-                {% if p.academic_year %} | ปี {{ p.academic_year }}{% endif %}
-                {% if p.semester %} | ภาค {{ p.semester }}{% endif %}
+            <div class="project-footer">
+                <div class="project-meta">
+                    ดู {{ p.view_count ?? 0 }} ครั้ง | ชอบ {{ p.like_count ?? 0 }} | ไม่ชอบ {{ p.dislike_count ?? 0 }}
+                </div>
+                <div class="meta">
+                    {{ p.faculty ?? '' }}{% if p.major %} | {{ p.major }}{% endif %}{% if p.academic_year %} | ปี {{ p.academic_year }}{% endif %}{% if p.semester %} | ภาค {{ p.semester }}{% endif %}
+                </div>
             </div>
         </div>
     {% endfor %}
 </div>
+<nav class="result-pagination" id="projectPagination" aria-label="แบ่งหน้าโปรเจกต์"></nav>
 {% else %}
 <p style="color:#888">ไม่พบโปรเจกต์ที่ตรงกับเงื่อนไข</p>
 {% endif %}
@@ -246,33 +253,22 @@ mark{ background:#fef08a; border-radius:3px; padding:0 2px; }
             📂 <a href="{{ ('projects/' ~ proj.slug)|link }}">{{ proj.title }}</a>
             <span class="pdf-line-count">{{ proj.lines|length }} บรรทัดที่พบ</span>
         </div>
-        <table class="pdf-table">
-            <thead>
-                <tr>
-                    <th style="width:70px">หน้า</th>
-                    <th style="width:60px">บรรทัด</th>
-                    <th>ข้อความ</th>
-                    <th style="width:90px"></th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for line in proj.lines %}
-                <tr class="{{ loop.index is odd ? 'row-odd' : '' }}">
-                    <td class="cell-center"><span class="page-badge">{{ line.page }}</span></td>
-                    <td class="cell-center text-muted">{{ line.line }}</td>
-                    <td class="line-text">
-                        {{ line.text|raw }}
-                        {% if line.is_ocr %}<span class="ocr-badge">OCR</span>{% endif %}
-                    </td>
-                    <td class="cell-center">
-                        <a class="btn-goto"
-                           href="{{ base_url }}/projects/{{ proj.slug }}#pdf_page={{ line.page }}"
-                           target="_blank">ไปหน้านี้ →</a>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+<div class="pdf-result-list" id="pdfResultList">
+            {% for line in proj.lines %}
+            <article class="pdf-result-card">
+                <a class="pdf-result-preview pdf-preview-trigger" href="#" data-slug="{{ proj.slug }}" data-page="{{ line.page }}" data-query="{{ search.q|e('html_attr') }}" aria-label="เปิด Preview หน้า {{ line.page }}">
+                    <img src="{{ base_url }}/pdf-page/{{ proj.slug }}/{{ line.page }}" alt="ตัวอย่างหน้า {{ line.page }}" loading="lazy">
+                    <span class="pdf-preview-overlay">เปิด Preview ↗</span>
+                </a>
+                <div class="pdf-result-content">
+                    <div class="pdf-result-meta"><span class="page-badge">หน้า {{ line.page }}</span><span class="pdf-source-badge">{{ line.is_ocr ? 'OCR' : 'PDF Text' }}</span></div>
+                    <p class="pdf-result-snippet">{{ line.text|raw }}</p>
+                    <div class="pdf-result-actions"><span class="pdf-line-label">บรรทัด {{ line.line }}</span><a class="btn-goto pdf-preview-trigger" href="#" data-slug="{{ proj.slug }}" data-page="{{ line.page }}" data-query="{{ search.q|e('html_attr') }}">เปิด Preview →</a></div>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        <nav class="result-pagination pdf-result-pagination" id="pdfPagination" aria-label="แบ่งหน้าผลลัพธ์ PDF"></nav>
     </div>
     {% endfor %}
 {% else %}
@@ -283,20 +279,95 @@ mark{ background:#fef08a; border-radius:3px; padding:0 2px; }
 
 </div>
 
+<div class="pdf-preview-modal" id="pdfPreviewModal" hidden role="dialog" aria-modal="true" aria-labelledby="pdfPreviewTitle">
+  <div class="pdf-preview-backdrop" data-close-pdf-preview></div>
+  <div class="pdf-preview-dialog">
+    <div class="pdf-preview-toolbar">
+      <div><strong id="pdfPreviewTitle">ตัวอย่างหน้า PDF</strong><span id="pdfPreviewPageLabel"></span></div>
+      <div class="pdf-preview-find"><input id="pdfPreviewFind" type="search" placeholder="ค้นหาใน PDF..."><button type="button" id="pdfFindPrev">↑</button><button type="button" id="pdfFindNext">↓</button><span id="pdfFindCount"></span></div>
+      <button type="button" class="pdf-preview-close" data-close-pdf-preview aria-label="ปิด Preview">×</button>
+    </div>
+    <div class="pdf-preview-loading" id="pdfPreviewLoading">กำลังโหลด Preview...</div>
+    <div class="pdf-preview-stage" id="pdfPreviewStage">
+      <canvas id="pdfPreviewCanvas"></canvas>
+      <div id="pdfPreviewTextLayer" class="pdf-preview-text-layer"></div>
+      <div id="pdfPreviewBoxLayer" class="pdf-preview-box-layer"></div>
+    </div>
+    <div class="pdf-preview-controls">
+      <button type="button" id="pdfPreviewPrev">ย้อนกลับ</button>
+      <span id="pdfPreviewCounter">หน้า - / -</span>
+      <button type="button" id="pdfPreviewNext">ถัดไป</button>
+      <a id="pdfPreviewOpenProject" class="btn-goto" href="#">เปิดหน้าโครงงาน</a>
+    </div>
+  </div>
+</div>
+
+<script src="{{ base_url }}/themes/mytheme/js/pdfjs/pdf.min.js"></script>
 <script>
 const BASE_URL = "{{ base_url }}";
 const facultySelect = document.getElementById("facultySelect");
 const majorSelect   = document.getElementById("majorSelect");
 const currentMajor  = "{{ search.major|default('') }}";
+const searchForm = document.getElementById('projectSearchForm');
+const searchInput = document.getElementById('projectSearchInput');
+const searchStatus = document.getElementById('searchStatus');
+let searchTimer = null;
+let searchController = null;
+
+function updateSearchStatus(message, loading = false) {
+    if (!searchStatus) return;
+    searchStatus.textContent = message;
+    searchStatus.classList.toggle('is-loading', loading);
+}
+
+function scheduleLiveSearch() {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(runLiveSearch, 400);
+}
+
+async function runLiveSearch() {
+    if (!searchForm) return;
+    if (searchController) searchController.abort();
+    searchController = new AbortController();
+    const params = new URLSearchParams(new FormData(searchForm));
+    const query = (params.get('q') || '').trim();
+    updateSearchStatus('กำลังค้นหา...', true);
+    try {
+        const response = await fetch(searchForm.action + '?' + params.toString(), {
+            headers: {'X-Requested-With': 'XMLHttpRequest'},
+            signal: searchController.signal
+        });
+        if (!response.ok) throw new Error('search request failed');
+        const html = await response.text();
+        const parsed = new DOMParser().parseFromString(html, 'text/html');
+        const incoming = parsed.getElementById('searchResultsRegion');
+        const current = document.getElementById('searchResultsRegion');
+        if (!incoming || !current) throw new Error('result region missing');
+        current.replaceWith(incoming);
+        initProjectPagination();
+        initPdfPagination();
+        const count = incoming.dataset.resultCount || '0';
+        const semantic = incoming.dataset.semantic === '1';
+        if (!query) updateSearchStatus('พิมพ์คำค้นเพื่อเริ่มค้นหา');
+        else updateSearchStatus('พบ ' + count + ' รายการ' + (semantic ? ' · ค้นหาจากความหมายด้วย Semantic Search' : ''));
+        window.history.replaceState({}, '', searchForm.action + '?' + params.toString());
+    } catch (error) {
+        if (error.name !== 'AbortError') updateSearchStatus('ไม่สามารถค้นหาได้ กรุณาลองใหม่อีกครั้ง');
+    }
+}
+
+searchInput?.addEventListener('input', scheduleLiveSearch);
+searchForm?.querySelectorAll('select').forEach(select => select.addEventListener('change', scheduleLiveSearch));
+searchForm?.addEventListener('submit', event => { event.preventDefault(); window.clearTimeout(searchTimer); runLiveSearch(); });
 
 async function loadMajors(facultyName) {
     majorSelect.innerHTML = '<option value="">ทุกสาขา</option>';
-    if (!facultyName) return;
+    if (!facultyName) { scheduleLiveSearch(); return; }
 
     // หา faculty_id จาก data-id ของ option ที่เลือก
     const opt = facultySelect.querySelector(`option[value="${CSS.escape(facultyName)}"]`);
     const fid = opt ? opt.dataset.id : '';
-    if (!fid) return;
+    if (!fid) { scheduleLiveSearch(); return; }
 
     try {
         const res  = await fetch(BASE_URL + '/?action=get_majors&faculty_id=' + fid);
@@ -308,11 +379,260 @@ async function loadMajors(facultyName) {
             if (m.name === currentMajor) o.selected = true;
             majorSelect.appendChild(o);
         });
+        scheduleLiveSearch();
     } catch(e) {}
 }
 
 // โหลด majors ตอนเปิดหน้า ถ้าเลือกคณะไว้แล้ว
 if (facultySelect.value) loadMajors(facultySelect.value);
+
+function initProjectPagination() {
+    const list = document.getElementById('projectResultsList');
+    const nav = document.getElementById('projectPagination');
+    if (!list || !nav) return;
+    const cards = Array.from(list.querySelectorAll(':scope > .project-card'));
+    const perPage = 5;
+    const total = Math.max(1, Math.ceil(cards.length / perPage));
+    let page = 1;
+    function render() {
+        cards.forEach((card, index) => { card.hidden = index < (page - 1) * perPage || index >= page * perPage; });
+        nav.innerHTML = '';
+        if (total <= 1) return;
+        const previous = document.createElement('button'); previous.type = 'button'; previous.textContent = 'ย้อนกลับ'; previous.disabled = page === 1;
+        previous.onclick = () => { page--; render(); };
+        nav.appendChild(previous);
+        for (let n = 1; n <= total; n++) {
+            const button = document.createElement('button'); button.type = 'button'; button.textContent = n; button.className = n === page ? 'is-current' : '';
+            button.onclick = () => { page = n; render(); };
+            nav.appendChild(button);
+        }
+        const next = document.createElement('button'); next.type = 'button'; next.textContent = 'ถัดไป'; next.disabled = page === total;
+        next.onclick = () => { page++; render(); };
+        nav.appendChild(next);
+    }
+    render();
+}
+initProjectPagination();
+
+function initPdfPagination() {
+    const list = document.getElementById('pdfResultList');
+    const nav = document.getElementById('pdfPagination');
+    if (!list || !nav) return;
+    const cards = Array.from(list.querySelectorAll(':scope > .pdf-result-card'));
+    const perPage = 5;
+    const total = Math.max(1, Math.ceil(cards.length / perPage));
+    let page = 1;
+    function render() {
+        cards.forEach((card, index) => { card.hidden = index < (page - 1) * perPage || index >= page * perPage; });
+        nav.innerHTML = '';
+        if (total <= 1) return;
+        const previous = document.createElement('button'); previous.type = 'button'; previous.textContent = 'ย้อนกลับ'; previous.disabled = page === 1; previous.onclick = () => { page--; render(); }; nav.appendChild(previous);
+        for (let n = 1; n <= total; n++) { const button = document.createElement('button'); button.type = 'button'; button.textContent = n; button.className = n === page ? 'is-current' : ''; button.onclick = () => { page = n; render(); }; nav.appendChild(button); }
+        const next = document.createElement('button'); next.type = 'button'; next.textContent = 'ถัดไป'; next.disabled = page === total; next.onclick = () => { page++; render(); }; nav.appendChild(next);
+    }
+    render();
+}
+initPdfPagination();
+
+/* PDF search result preview modal */
+let previewPdf = null;
+let previewSlug = '';
+let previewPage = 1;
+let previewTotalPages = 0;
+let previewQuery = '';
+let previewBusy = false;
+let previewMatchPages = [];
+let previewMatchIndex = -1;
+const previewModal = document.getElementById('pdfPreviewModal');
+const previewCanvas = document.getElementById('pdfPreviewCanvas');
+const previewLayer = document.getElementById('pdfPreviewTextLayer');
+const previewLoading = document.getElementById('pdfPreviewLoading');
+const previewBoxLayer = document.getElementById('pdfPreviewBoxLayer');
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = BASE_URL + '/themes/mytheme/js/pdfjs/pdf.worker.min.js';
+
+function previewEscape(value) { return String(value).replace(/[&<>\'"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch])); }
+function previewHighlight(value) {
+    const safe = previewEscape(value);
+    if (!previewQuery) return safe;
+    const escaped = previewQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const exact = safe.replace(new RegExp('(' + escaped + ')', 'giu'), '<mark>$1</mark>');
+    if (exact !== safe) return exact;
+    // Thai PDF text can contain hidden spacing between glyph groups.
+    const compactText = String(value).replace(/\s+/gu, '').toLocaleLowerCase();
+    const compactQuery = String(previewQuery).replace(/\s+/gu, '').toLocaleLowerCase();
+    if (compactQuery && compactText.includes(compactQuery)) return '<mark>' + safe + '</mark>';
+    return safe;
+}
+
+async function renderPreviewPage(pageNumber) {
+    if (!previewPdf || previewBusy) return;
+    previewBusy = true;
+    previewPage = Math.max(1, Math.min(pageNumber, previewPdf.numPages));
+    const page = await previewPdf.getPage(previewPage);
+    const stage = document.getElementById('pdfPreviewStage');
+    const base = page.getViewport({scale:1});
+    const scale = Math.min((stage.clientWidth - 24) / base.width, 1.5);
+    const viewport = page.getViewport({scale});
+    previewCanvas.width = viewport.width;
+    previewCanvas.height = viewport.height;
+    previewCanvas.style.width = '100%';
+    previewCanvas.style.height = 'auto';
+    await page.render({canvasContext:previewCanvas.getContext('2d'), viewport}).promise;
+    const displayScale = previewCanvas.clientWidth / viewport.width;
+    previewLayer.innerHTML = '';
+    previewLayer.style.width = previewCanvas.clientWidth + 'px';
+    previewLayer.style.height = previewCanvas.clientHeight + 'px';
+    const content = await page.getTextContent();
+    content.items.forEach(item => {
+        if (!item.str) return;
+        const point = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+        const size = Math.max(8, Math.hypot(item.transform[0], item.transform[1]) * scale);
+        const span = document.createElement('span');
+        span.style.left = (point[0] * displayScale) + 'px';
+        span.style.top = ((point[1] - size) * displayScale) + 'px';
+        span.style.fontSize = (size * displayScale) + 'px';
+        span.style.width = Math.max(item.width * scale * displayScale, 2) + 'px';
+        span.innerHTML = previewHighlight(item.str);
+        const itemText = String(item.str).replace(/\s+/gu, '').toLocaleLowerCase();
+        const queryText = String(previewQuery).replace(/\s+/gu, '').toLocaleLowerCase();
+        if (queryText && itemText.includes(queryText)) span.classList.add('pdf-match-item');
+        previewLayer.appendChild(span);
+    });
+    document.getElementById('pdfPreviewCounter').textContent = 'หน้า ' + previewPage + ' / ' + previewPdf.numPages;
+    document.getElementById('pdfPreviewPageLabel').textContent = ' · หน้าที่พบ ' + previewPage;
+    document.getElementById('pdfPreviewPrev').disabled = previewPage <= 1;
+    document.getElementById('pdfPreviewNext').disabled = previewPage >= previewPdf.numPages;
+    previewBusy = false;
+}
+
+async function openPdfPreview(slug, page, query) {
+    previewSlug = slug; previewPage = parseInt(page, 10) || 1; previewQuery = query || ''; previewTotalPages = 0; previewMatchPages = []; previewMatchIndex = -1;
+    previewModal.hidden = false; document.body.classList.add('modal-open'); previewLoading.hidden = false;
+    previewCanvas.hidden = false; previewLayer.hidden = false;
+    previewBoxLayer.innerHTML = '';
+    document.getElementById('pdfPreviewFind').value = previewQuery;
+    const oldFallback = document.getElementById('pdfPreviewFallback');
+    if (oldFallback) oldFallback.hidden = true;
+    document.getElementById('pdfPreviewOpenProject').href = BASE_URL + '/projects/' + encodeURIComponent(slug) + '?highlight=' + encodeURIComponent(previewQuery) + '#pdf_page=' + previewPage;
+    try {
+        const response = await fetch(BASE_URL + '/pdf-preview/' + encodeURIComponent(slug), {cache:'no-store'});
+        const payload = await response.json();
+        const raw = atob(payload.data); const bytes = new Uint8Array(raw.length);
+        for (let i=0;i<raw.length;i++) bytes[i] = raw.charCodeAt(i);
+        previewPdf = await pdfjsLib.getDocument({data:bytes}).promise;
+        previewTotalPages = previewPdf.numPages;
+        previewLoading.hidden = true; await renderPreviewPage(previewPage);
+    } catch (e) {
+        console.warn('PDF.js preview failed; using server image fallback', e);
+        previewPdf = null;
+        previewLoading.hidden = true;
+        previewCanvas.hidden = true;
+        previewLayer.hidden = true;
+        let fallback = document.getElementById('pdfPreviewFallback');
+        if (!fallback) {
+            fallback = document.createElement('img');
+            fallback.id = 'pdfPreviewFallback';
+            fallback.alt = 'ตัวอย่างหน้า PDF';
+            fallback.className = 'pdf-preview-fallback';
+            document.getElementById('pdfPreviewStage').appendChild(fallback);
+        }
+        fallback.hidden = false;
+        fallback.src = BASE_URL + '/pdf-page/' + encodeURIComponent(slug) + '/' + previewPage;
+        fallback.onload = loadOcrHighlightBoxes;
+        window.setTimeout(loadOcrHighlightBoxes, 80);
+        document.getElementById('pdfPreviewCounter').textContent = 'หน้า ' + previewPage;
+        try {
+            const info = await fetch(BASE_URL + '/pdf-info/' + encodeURIComponent(slug), {cache:'no-store'}).then(r => r.json());
+            previewTotalPages = parseInt(info.pages, 10) || 0;
+            if (previewTotalPages) document.getElementById('pdfPreviewCounter').textContent = 'หน้า ' + previewPage + ' / ' + previewTotalPages;
+        } catch (_) {}
+    }
+}
+
+async function loadOcrHighlightBoxes() {
+    if (!previewCanvas.hidden || !previewQuery || !previewBoxLayer) return;
+    try {
+        const fallback = document.getElementById('pdfPreviewFallback');
+        if (fallback) {
+            previewBoxLayer.style.width = fallback.clientWidth + 'px';
+            previewBoxLayer.style.height = fallback.clientHeight + 'px';
+            previewBoxLayer.style.left = fallback.offsetLeft + 'px';
+            previewBoxLayer.style.top = fallback.offsetTop + 'px';
+            previewBoxLayer.style.transform = 'none';
+        }
+        const data = await fetch(BASE_URL + '/ocr-boxes/' + encodeURIComponent(previewSlug) + '/' + previewPage + '?q=' + encodeURIComponent(previewQuery), {cache:'no-store'}).then(r => r.json());
+        previewBoxLayer.innerHTML = '';
+        data.boxes.forEach(box => {
+            const mark = document.createElement('span');
+            mark.className = 'pdf-ocr-highlight';
+            mark.style.left = box.x + '%'; mark.style.top = box.y + '%'; mark.style.width = box.w + '%'; mark.style.height = box.h + '%';
+            previewBoxLayer.appendChild(mark);
+        });
+    } catch (_) { previewBoxLayer.innerHTML = ''; }
+}
+
+async function findPdfMatches(direction = 1) {
+    const query = document.getElementById('pdfPreviewFind').value.trim();
+    previewQuery = query;
+    if (!previewPdf) {
+        if (!query) { document.getElementById('pdfFindCount').textContent = ''; return; }
+        try {
+            const data = await fetch(BASE_URL + '/search/pdf-pages?slug=' + encodeURIComponent(previewSlug) + '&q=' + encodeURIComponent(query), {cache:'no-store'}).then(r => r.json());
+            previewMatchPages = data.pages || [];
+            if (!previewMatchPages.length) { document.getElementById('pdfFindCount').textContent = 'ไม่พบ'; return; }
+            let index = previewMatchPages.indexOf(previewPage);
+            if (index < 0) index = direction > 0 ? 0 : previewMatchPages.length - 1;
+            else index = (index + direction + previewMatchPages.length) % previewMatchPages.length;
+            previewMatchIndex = index; previewPage = previewMatchPages[index];
+            const fallback = document.getElementById('pdfPreviewFallback');
+            if (fallback) {
+                fallback.src = BASE_URL + '/pdf-page/' + encodeURIComponent(previewSlug) + '/' + previewPage;
+                fallback.onload = loadOcrHighlightBoxes;
+                window.setTimeout(loadOcrHighlightBoxes, 80);
+            }
+            document.getElementById('pdfFindCount').textContent = (index + 1) + ' / ' + previewMatchPages.length;
+            document.getElementById('pdfPreviewPageLabel').textContent = ' · หน้าที่พบ ' + previewPage;
+        } catch (_) { document.getElementById('pdfFindCount').textContent = 'ค้นหาไม่ได้'; }
+        return;
+    }
+    if (!query) { previewMatchPages = []; previewMatchIndex = -1; document.getElementById('pdfFindCount').textContent = ''; await renderPreviewPage(previewPage); return; }
+    const pages = [];
+    for (let pageNo = 1; pageNo <= previewPdf.numPages; pageNo++) {
+        const page = await previewPdf.getPage(pageNo);
+        const text = (await page.getTextContent()).items.map(item => item.str).join(' ');
+        if (text.toLocaleLowerCase().includes(query.toLocaleLowerCase())) pages.push(pageNo);
+    }
+    previewMatchPages = pages;
+    if (!pages.length) { document.getElementById('pdfFindCount').textContent = 'ไม่พบ'; await renderPreviewPage(previewPage); return; }
+    let index = pages.indexOf(previewPage);
+    if (index < 0) index = direction > 0 ? 0 : pages.length - 1;
+    else index = (index + direction + pages.length) % pages.length;
+    previewMatchIndex = index;
+    await renderPreviewPage(pages[index]);
+    document.getElementById('pdfFindCount').textContent = (index + 1) + ' / ' + pages.length;
+}
+
+function movePreviewPage(delta) {
+    if (previewPdf) return renderPreviewPage(previewPage + delta);
+    if (!previewTotalPages) return;
+    previewPage = Math.max(1, Math.min(previewTotalPages, previewPage + delta));
+    const fallback = document.getElementById('pdfPreviewFallback');
+    if (fallback) fallback.src = BASE_URL + '/pdf-page/' + encodeURIComponent(previewSlug) + '/' + previewPage;
+    document.getElementById('pdfPreviewCounter').textContent = 'หน้า ' + previewPage + ' / ' + previewTotalPages;
+}
+
+document.addEventListener('click', event => {
+    const trigger = event.target.closest('.pdf-preview-trigger');
+    if (trigger) { event.preventDefault(); openPdfPreview(trigger.dataset.slug, trigger.dataset.page, trigger.dataset.query); }
+    if (event.target.closest('[data-close-pdf-preview]')) { previewModal.hidden = true; document.body.classList.remove('modal-open'); previewPdf = null; }
+});
+document.getElementById('pdfPreviewPrev')?.addEventListener('click', () => movePreviewPage(-1));
+document.getElementById('pdfPreviewNext')?.addEventListener('click', () => movePreviewPage(1));
+document.getElementById('pdfFindPrev')?.addEventListener('click', () => findPdfMatches(-1));
+document.getElementById('pdfFindNext')?.addEventListener('click', () => findPdfMatches(1));
+document.getElementById('pdfPreviewFind')?.addEventListener('input', () => { window.clearTimeout(window.pdfFindTimer); window.pdfFindTimer = window.setTimeout(() => findPdfMatches(1), 350); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && previewModal && !previewModal.hidden) { previewModal.hidden = true; document.body.classList.remove('modal-open'); previewPdf = null; } });
 </script>
 
 {% endblock %}

@@ -169,7 +169,7 @@
 
     </style>
 
-    <link rel="stylesheet" href="{{ theme_url }}/css/ios.css" />
+    <link rel="stylesheet" href="{{ theme_url }}/css/ios.css?v=20261219-3" />
 
 
     {% block head_extra %}{% endblock %}
@@ -179,62 +179,49 @@
 
     <!-- ===== NAVBAR ===== -->
         <header class="navbar">
+            <a href="{{ 'index'|link }}" class="brand">P-<span>Klang</span></a>
+            <button class="nav-toggle" id="navToggle" type="button" aria-label="เปิดเมนู" aria-expanded="false">☰</button>
 
-        <!-- LEFT: โลโก้ -->
-        <a href="{{ 'index'|link }}" class="brand">
-            P-<span>Klang</span>
-        </a>
+            <nav class="site-nav" id="siteNav" aria-label="เมนูหลัก">
+                <div class="nav-main-links">
+                    <a href="{{ 'index'|link }}">หน้าแรก</a>
+                    <a href="{{ 'projects'|link }}">รวมโปรเจกต์นักศึกษา</a>
+                    {% if current_user %}
+                        <a href="{{ 'create-projects'|link }}" class="nav-create">＋ สร้างโปรเจกต์</a>
+                    {% endif %}
+                    {% if current_user and current_user.role == 'admin' %}
+                        <a href="{{ 'admin'|link }}" class="nav-admin">Admin Panel</a>
+                    {% endif %}
+                </div>
 
-        <!-- RIGHT ZONE -->
-        <div style="margin-left:auto; display:flex; gap:28px; align-items:center;">
-
-            <!-- เมนูหลัก -->
-            <a href="{{ 'index'|link }}">หน้าแรก</a>
-            <a href="{{ 'projects'|link }}">รวมโปรเจกต์นักศึกษา</a>
-            
-            {% if current_user %}
-                <a href="{{ 'create-projects'|link }}" class="btn-create">
-                    สร้างโปรเจกต์ใหม่
-                </a>
-            {% endif %}
-
-            {% if current_user and current_user.role == 'admin' %}
-                <a href="{{ 'admin'|link }}">AdminPanel</a>
-            {% endif %}
-
-            {% if is_logged_in and current_user %}
-
-                {% set avatar = "🌈" %}
-                {% if current_user.gender == 'male' %}
-                    {% set avatar = "🙋🏻" %}
-                {% elseif current_user.gender == 'female' %}
-                    {% set avatar = "🙋🏻‍♀️" %}
-                {% endif %}
-
-                <a href="{{ ('users/' ~ current_user.student_id)|link }}">
-                    {{ avatar }} {{ current_user.stdname }}
-                </a>
-
-                <form method="post" action="{{ 'login'|link }}" style="margin:0;">
-                    <input type="hidden" name="action" value="logout">
-                    <button type="submit" class="btn-link">
-                        ออกจากระบบ
-                    </button>
-                </form>
-
-            {% else %}
-                <a href="{{ 'login'|link }}">เข้าสู่ระบบ</a>
-            {% endif %}
-
-        </div>
-        <div class="theme-floating" id="themeSwitch">
-            <div class="switch-track">
-                <div class="switch-thumb"></div>
-                <span class="switch-text">DAY</span>
-            </div>
-        </div>
-
-    </header>
+                <div class="nav-user-links">
+                    <div class="theme-switcher" id="themeSwitch" role="button" tabindex="0" aria-label="เปลี่ยนธีม">
+                        <div class="switch-track"><div class="switch-thumb"></div><span class="switch-text">DAY</span></div>
+                    </div>
+                    {% if is_logged_in and current_user %}
+                        <div class="profile-menu" id="profileMenu">
+                            <button type="button" class="profile-menu-trigger" id="profileMenuTrigger" aria-expanded="false">
+                                <span class="nav-avatar">
+                                    {% if current_user.profile_image %}<img src="{{ base_url ~ current_user.profile_image }}" alt="รูปโปรไฟล์">{% else %}<span>{{ current_user.stdname|slice(0,1) }}</span>{% endif %}
+                                </span>
+                                <span class="nav-profile-name">{{ current_user.stdname }}</span><span class="profile-chevron" aria-hidden="true"></span>
+                            </button>
+                            <div class="profile-dropdown" id="profileDropdown">
+                                <a href="{{ ('users/' ~ current_user.student_id)|link }}">👤 ประวัติส่วนตัว</a>
+                                <a href="{{ 'my-projects'|link }}">📁 โปรเจกต์ของฉัน</a>
+                                <a href="{{ 'profile/edit'|link }}">⚙️ แก้ไขข้อมูล</a>
+                                <form method="post" action="{{ 'login'|link }}">
+                                    <input type="hidden" name="action" value="logout">
+                                    <button type="submit">↪ ออกจากระบบ</button>
+                                </form>
+                            </div>
+                        </div>
+                    {% else %}
+                        <a href="{{ 'login'|link }}" class="nav-login">เข้าสู่ระบบ</a>
+                    {% endif %}
+                </div>
+            </nav>
+        </header>
     <!-- ===== /NAVBAR ===== -->
 
 
@@ -261,6 +248,29 @@
 
 <script>
 document.addEventListener("DOMContentLoaded", function(){
+
+  const navToggle = document.getElementById("navToggle");
+  const siteNav = document.getElementById("siteNav");
+  if (navToggle && siteNav) {
+      navToggle.addEventListener("click", function(){
+          const open = siteNav.classList.toggle("is-open");
+          navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+  }
+
+  const profileTrigger = document.getElementById("profileMenuTrigger");
+  const profileMenu = document.getElementById("profileMenu");
+  if (profileTrigger && profileMenu) {
+      profileTrigger.addEventListener("click", function(event){
+          event.stopPropagation();
+          const open = profileMenu.classList.toggle("is-open");
+          profileTrigger.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      document.addEventListener("click", function(){
+          profileMenu.classList.remove("is-open");
+          profileTrigger.setAttribute("aria-expanded", "false");
+      });
+  }
 
   const switchBtn = document.getElementById("themeSwitch");
   const text = switchBtn.querySelector(".switch-text");

@@ -1,208 +1,22 @@
 {% extends "index.twig" %}
 {% block content %}
-
 {% set profile = profile_user ?? current_user %}
-
-<div class="profile-container">
-
-  <div class="profile-header">
-      <h2 class="brand">{{ profile.stdname }} {{ profile.surname }}</h2>
-      <span class="role-badge">{{ profile.role|upper }}</span>
-  </div>
-
-  <div class="profile-info">
-      <div class="profile-id">รหัสนักศึกษา: {{ profile.student_id }}</div>
-      {% if is_owner %}
-        <a class="profile-edit-link" href="{{ 'profile/edit'|link }}">✏️ แก้ไขข้อมูลส่วนตัว</a>
-      {% endif %}
-  </div>
-
-  <h3 class="section-title" style="color:#59DE7A">โปรเจกต์ของฉัน</h3>
-
-  {% if my_projects is defined and my_projects|length > 0 %}
-    <div class="profile-grid">
-      {% for p in my_projects %}
-        <div class="profile-card">
-
-          <div class="card-top">
-            <a href="{{ ('projects/' ~ p.slug)|link }}">
-              <strong>{{ p.title }}</strong>
-            </a>
-
-            {% if p.owner_id == (student_id ?? '') %}
-            <div class="card-actions">
-              <a class="btn-small" href="{{ ('edit-projects/' ~ p.slug)|link }}">แก้ไข</a>
-              <form method="post"
-                    action="{{ 'delete-project'|link }}"
-                    onsubmit="return confirm('ต้องการลบโปรเจคนี้หรือไม่?');">
-                <input type="hidden" name="slug" value="{{ p.slug }}">
-                <input type="hidden" name="redirect" value="{{ ('users/' ~ student_id)|link }}">
-                <button class="btn-small btn-danger" type="submit">ลบ</button>
-              </form>
-            </div>
-            {% endif %}
-          </div>
-
-          {% if p.tags %}
-          <div class="tags">
-            {% for t in p.tags %}
-              <span>#{{ t }}</span>
-            {% endfor %}
-          </div>
-          {% endif %}
-
-          <p>{{ p.description }}</p>
-
-        </div>
-      {% endfor %}
+<main class="profile-page">
+  <a class="back-link" href="{{ 'projects'|link }}">← กลับไปยังรวมโปรเจกต์</a>
+  <section class="profile-summary-card">
+    <div class="profile-summary-top">
+      <div class="profile-avatar-large">{% if profile.profile_image %}<img src="{{ base_url ~ profile.profile_image }}" alt="รูปโปรไฟล์ของ {{ profile.stdname }}">{% else %}{{ profile.stdname|slice(0, 1) }}{% endif %}</div>
+      <div class="profile-summary-heading"><p class="eyebrow">ประวัติส่วนตัว</p><h1>{{ profile.stdname }} {{ profile.surname }}</h1><span class="role-badge">{{ profile.role|upper }}</span></div>
+      {% if is_owner %}<a class="profile-edit-link profile-edit-link--top" href="{{ 'profile/edit'|link }}">✏️ แก้ไขข้อมูล</a>{% endif %}
     </div>
-  {% else %}
-    <p>ยังไม่มีโปรเจกต์</p>
-  {% endif %}
-
-  {# ══════════ โปรเจกต์ที่ร่วมงาน ══════════ #}
-  {% if collaborated_projects is defined and collaborated_projects|length > 0 %}
-  <h3 class="section-title" style="color:#59AADD">🤝 โปรเจกต์ที่ร่วมงาน</h3>
-  <div class="profile-grid">
-    {% for p in collaborated_projects %}
-      <div class="profile-card profile-card--collab">
-        <div class="card-top">
-          <a href="{{ ('projects/' ~ p.slug)|link }}">
-            <strong>{{ p.title }}</strong>
-          </a>
-        </div>
-        {% if p.tags %}
-        <div class="tags">
-          {% for t in p.tags %}<span>#{{ t }}</span>{% endfor %}
-        </div>
-        {% endif %}
-        <p>{{ p.description|slice(0,100) }}{% if p.description|length > 100 %}…{% endif %}</p>
-        <div class="card-meta">
-          {% if p.faculty %}📚 {{ p.faculty }}{% if p.major %} › {{ p.major }}{% endif %}{% endif %}
-          {% if p.academic_year %} · ปี {{ p.academic_year }}{% endif %}
-        </div>
-      </div>
-    {% endfor %}
-  </div>
-  {% endif %}
-
-  {# ══════════ โปรเจกต์ที่ปรึกษา (เฉพาะ teacher) ══════════ #}
-  {% if profile.role == 'teacher' and advised_projects is defined and advised_projects|length > 0 %}
-  <h3 class="section-title" style="color:#DE9A59">👨‍🏫 โปรเจกต์ที่ปรึกษา</h3>
-  <div class="profile-grid">
-    {% for p in advised_projects %}
-      <div class="profile-card profile-card--advised">
-        <div class="card-top">
-          <a href="{{ ('projects/' ~ p.slug)|link }}">
-            <strong>{{ p.title }}</strong>
-          </a>
-        </div>
-        {% if p.tags %}
-        <div class="tags">
-          {% for t in p.tags %}<span>#{{ t }}</span>{% endfor %}
-        </div>
-        {% endif %}
-        <p>{{ p.description|slice(0,100) }}{% if p.description|length > 100 %}…{% endif %}</p>
-        <div class="card-meta">
-          {% if p.faculty %}📚 {{ p.faculty }}{% if p.major %} › {{ p.major }}{% endif %}{% endif %}
-          {% if p.academic_year %} · ปี {{ p.academic_year }}{% endif %}
-          {% if p.semester %} · ภาค {{ p.semester }}{% endif %}
-        </div>
-      </div>
-    {% endfor %}
-  </div>
-  {% endif %}
-
-</div>
-
-<style>
-.profile-container{
-  width:min(1100px,95%);
-  margin:40px auto;
-}
-
-.profile-header{
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  margin-bottom:10px;
-}
-
-.role-badge{
-  padding:6px 12px;
-  background:#e6fffa;
-  border-radius:20px;
-  font-size:12px;
-  font-weight:600;
-}
-
-.section-title{
-  margin:30px 0 16px;
-}
-
-.profile-grid{
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
-  gap:18px;
-}
-
-.profile-card{
-  background:#fff;
-  border:1px solid #eee;
-  border-radius:16px;
-  padding:16px;
-  transition:.2s;
-}
-
-.profile-card:hover{
-  box-shadow:0 10px 30px rgba(0,0,0,.07);
-}
-
-.card-top{
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-}
-
-.card-actions{
-  display:flex;
-  gap:8px;
-}
-
-.btn-small{
-  padding:6px 10px;
-  border-radius:8px;
-  background:#0fb;
-  font-size:12px;
-  text-decoration:none;
-  border:none;
-  cursor:pointer;
-}
-
-.btn-danger{
-  background:#ff4d4f;
-  color:#fff;
-}
-
-.tags span{
-  font-size:12px;
-  margin-right:6px;
-  color:#0aa;
-}
-
-.card-meta{
-  font-size:12px;
-  color:#888;
-  margin-top:8px;
-}
-
-.profile-card--collab{
-  border-left:4px solid #59AADD;
-}
-
-.profile-card--advised{
-  border-left:4px solid #DE9A59;
-}
-</style>
-
+    <div class="profile-detail-grid">
+      <div class="profile-detail-item"><span>รหัสนักศึกษา</span><strong>{{ profile.student_id }}</strong></div>
+      {% if profile.email %}<div class="profile-detail-item"><span>อีเมล</span><strong>{{ profile.email }}</strong></div>{% endif %}
+      {% if profile.phone %}<div class="profile-detail-item"><span>เบอร์โทรศัพท์</span><strong>{{ profile.phone }}</strong></div>{% endif %}
+      {% if profile.gender %}<div class="profile-detail-item"><span>เพศ</span><strong>{{ profile.gender }}</strong></div>{% endif %}
+      {% if profile.address %}<div class="profile-detail-item profile-detail-item--wide"><span>ที่อยู่</span><strong>{{ profile.address }}</strong></div>{% endif %}
+    </div>
+    <div class="profile-summary-actions"><a class="primary-action" href="{{ 'my-projects'|link }}">📁 ดูโปรเจกต์ของฉัน</a></div>
+  </section>
+</main>
 {% endblock %}

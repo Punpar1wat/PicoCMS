@@ -203,6 +203,61 @@ class ProjectManager extends AbstractPicoPlugin
 
     public function onRequestUrl(&$url){
 
+        if (preg_match('#^ocr-boxes/([a-zA-Z0-9-]+)/([0-9]+)$#', trim((string)$url, '/'), $ocrMatch)) {
+            $slug = $ocrMatch[1];
+            $page = max(1, (int)$ocrMatch[2]);
+            $query = trim((string)($_GET['q'] ?? ''));
+            $stmt = $this->pdo->prepare('SELECT pdf_path FROM projects WHERE slug = ?');
+            $stmt->execute([$slug]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            $root = dirname(__DIR__, 2);
+            $pdf = $row && !empty($row['pdf_path']) ? realpath($root . str_replace('/', DIRECTORY_SEPARATOR, $row['pdf_path'])) : false;
+            if (!$pdf || !is_file($pdf) || $query === '') { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['boxes'=>[]]); exit; }
+
+            $tmp = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pico_ocr_box_' . uniqid();
+            $pngBase = $tmp . '_page';
+            $poppler = $this->previewTool('pdftoppm.exe', 'C:\\poppler\\Library\\bin\\pdftoppm.exe');
+            shell_exec($poppler . ' -png -f ' . $page . ' -l ' . $page . ' -r 300 -singlefile "' . str_replace('"', '', $pdf) . '" "' . $pngBase . '" 2>NUL');
+            $png = $pngBase . '.png';
+            $boxes = [];
+            if (is_file($png)) {
+                $tesseract = '"C:\\Program Files\\Tesseract-OCR\\tesseract.exe"';
+                $tessdata = $root . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'tessdata';
+                $tessArg = is_file($tessdata . DIRECTORY_SEPARATOR . 'tha.traineddata') ? ' --tessdata-dir "' . str_replace('"', '', $tessdata) . '"' : '';
+                // Tesseract ต้องรับ --tessdata-dir ก่อนชื่อไฟล์ config (tsv)
+                $tsv = shell_exec($tesseract . ' "' . str_replace('"', '', $png) . '" stdout -l tha+eng --oem 1 --psm 6' . $tessArg . ' tsv 2>NUL') ?? '';
+                if (trim($tsv) === '' && is_file($tessdata . DIRECTORY_SEPARATOR . 'tha.traineddata')) {
+                    $tsv = shell_exec($tesseract . ' "' . str_replace('"', '', $png) . '" stdout -l tha --oem 1 --psm 11' . $tessArg . ' tsv 2>NUL') ?? '';
+                }
+                $size = @getimagesize($png);
+                $width = (int)($size[0] ?? 1); $height = (int)($size[1] ?? 1);
+                $queryLower = mb_strtolower($query, 'UTF-8');
+                $queryCompact = preg_replace('/\s+/u', '', $queryLower);
+                foreach (preg_split('/\R/', $tsv) as $index => $line) {
+                    if ($index === 0 || $line === '') continue;
+                    $cols = str_getcsv($line, "\t");
+                    if (count($cols) < 12) continue;
+                    $text = trim((string)$cols[11]);
+                    $textCompact = preg_replace('/\s+/u', '', mb_strtolower($text, 'UTF-8'));
+                    $matched = $text !== '' && mb_stripos($textCompact, $queryCompact, 0, 'UTF-8') !== false;
+                    if (!$matched && $text !== '' && mb_strlen($queryCompact, 'UTF-8') >= 2) {
+                        $hits = 0;
+                        foreach (preg_split('//u', $queryCompact, -1, PREG_SPLIT_NO_EMPTY) as $char) {
+                            if (mb_strpos($textCompact, $char, 0, 'UTF-8') !== false) $hits++;
+                        }
+                        $matched = $hits >= (int)ceil(mb_strlen($queryCompact, 'UTF-8') * .6);
+                    }
+                    if ($matched) {
+                        $boxes[] = ['x'=>(int)$cols[6] / $width * 100, 'y'=>(int)$cols[7] / $height * 100, 'w'=>(int)$cols[8] / $width * 100, 'h'=>(int)$cols[9] / $height * 100];
+                    }
+                }
+                @unlink($png);
+            }
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['boxes'=>$boxes], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
         if (preg_match('#^pdf-info/([a-zA-Z0-9-]+)$#', trim((string)$url, '/'), $infoMatch)) {
             $stmt = $this->pdo->prepare("SELECT pdf_path FROM projects WHERE slug = ?");
             $stmt->execute([$infoMatch[1]]);
@@ -278,6 +333,24 @@ class ProjectManager extends AbstractPicoPlugin
         // ===== REVIEW SUBMIT =====
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'submit_review') {
             $this->handleReview();
+            return;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_ocr_line') {
+            if (!UserHelper::isLoggedIn()) { http_response_code(403); exit('กรุณาเข้าสู่ระบบ'); }
+            $slug = preg_replace('/[^a-zA-Z0-9\-]/', '', (string)($_POST['slug'] ?? ''));
+            $page = max(1, (int)($_POST['page'] ?? 0));
+            $line = max(1, (int)($_POST['line'] ?? 0));
+            $text = trim((string)($_POST['text'] ?? ''));
+            $owner = $this->pdo->prepare('SELECT owner_id FROM projects WHERE slug = ?');
+            $owner->execute([$slug]);
+            $ownerId = $owner->fetchColumn();
+            if (!$ownerId || (!UserHelper::isAdmin() && (string)$ownerId !== (string)($_SESSION['student_id'] ?? ''))) {
+                http_response_code(403); exit('ไม่มีสิทธิ์แก้ไขข้อความ OCR');
+            }
+            $stmt = $this->pdo->prepare('UPDATE pdf_text_index SET line_text = ? WHERE project_slug = ? AND page_number = ? AND line_number = ? AND is_ocr = 1');
+            $stmt->execute([$text, $slug, $page, $line]);
+            $this->redirect('/projects/' . $slug . '?ocr_saved=1#ocr-review');
             return;
         }
 
@@ -834,7 +907,8 @@ class ProjectManager extends AbstractPicoPlugin
             =====================  /projects  =======================
             ========================================================= */
 
-            if ($templateName === 'projects' || preg_match('~/(projects)(/|$|\?)~', $uri)) {
+            if (($templateName === 'projects' || preg_match('~/(projects)(/|$|\?)~', $uri))
+                && strpos($cleanPath, '/users/') !== 0) {
 
                 if (session_status() === PHP_SESSION_NONE) {
                     session_start();
@@ -848,7 +922,8 @@ class ProjectManager extends AbstractPicoPlugin
                 ========================= */
 
                 $slug = '';
-                if (preg_match('/\/projects\/([^\/]+)/', $uri, $m)) {
+                // อ่าน slug จาก path เท่านั้น ไม่รวม query string เช่น ?highlight=...
+                if (preg_match('/\/projects\/([^\/]+)/', $cleanPath, $m)) {
                     $slug = preg_replace('/[^a-zA-Z0-9\-]/', '', $m[1]);
                 }
 
@@ -911,6 +986,9 @@ class ProjectManager extends AbstractPicoPlugin
                     http_response_code(404);
                     return;
                 }
+                // Pico may mark extension routes as 404 before the plugin renders them.
+                // A project found in MySQL is a valid detail page.
+                http_response_code(200);
 
                 /* ===== COUNT VIEW (1 user ต่อ 1 project) ===== */
 
@@ -1029,6 +1107,10 @@ class ProjectManager extends AbstractPicoPlugin
                 $imgStmt->execute([$slug]);
                 $twigVariables['project_images'] = $imgStmt->fetchAll(PDO::FETCH_ASSOC);
 
+                $ocrStmt = $pdo->prepare('SELECT page_number, line_number, line_text FROM pdf_text_index WHERE project_slug = ? AND is_ocr = 1 ORDER BY page_number, line_number LIMIT 500');
+                $ocrStmt->execute([$slug]);
+                $twigVariables['ocr_lines'] = $ocrStmt->fetchAll(PDO::FETCH_ASSOC);
+
                 // Lightweight related-project list for the current MySQL installation.
                 // It uses shared faculty/major/tags until an embedding provider is configured.
                 $rel = $pdo->prepare("SELECT slug, title, description, faculty, major
@@ -1049,13 +1131,15 @@ class ProjectManager extends AbstractPicoPlugin
 
             /* ---------- USER PROFILE (DB) ---------- */
 
-            if (preg_match('~^/users/([^/]+)~', $cleanPath, $m)) {
+            if ($templateName === 'user-projects' || $cleanPath === '/my-projects' || preg_match('~^/users/([^/]+)(/projects)?$~', $cleanPath, $m)) {
 
                 if (session_status() === PHP_SESSION_NONE) {
                     session_start();
                 }
 
-                $targetId = $m[1];
+                $targetId = ($templateName === 'user-projects' || $cleanPath === '/my-projects')
+                    ? ($_SESSION['student_id'] ?? ($twigVariables['current_user']['student_id'] ?? ''))
+                    : $m[1];
 
                 if (!$this->db) $this->initDb();
                 $pdo = $this->db;
@@ -1070,32 +1154,34 @@ class ProjectManager extends AbstractPicoPlugin
                     return;
                 }
 
-                $stmt = $pdo->prepare("
-                    SELECT * FROM projects
-                    WHERE owner_id = ?
-                    ORDER BY created_at DESC
-                ");
-                $stmt->execute([$targetId]);
-                $mine = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-                foreach ($mine as &$p) {
-                    $p['tags']    = $p['tags']    ? json_decode($p['tags'], true)    : [];
-                    $p['members'] = $p['members'] ? json_decode($p['members'], true) : [];
-                    if (!empty($p['pdf_path'])) {
-                        $p['pdf_url'] = $this->basePath() . $p['pdf_path'];
-                    }
-                }
-                unset($p);
-
                 $twigVariables['profile_user'] = $profileUser; // FIX: ส่ง user data ไป template ด้วย
-                $twigVariables['my_projects']  = $mine;
                 $twigVariables['student_id']   = $_SESSION['student_id'] ?? null;
                 $twigVariables['is_owner']     =
                     isset($_SESSION['student_id'])
                     && $_SESSION['student_id'] === $targetId;
 
-                // FIX: ต้อง set templateName ด้วย ไม่งั้น render ไม่ถูก template
-                $templateName = 'user.twig';
+                if ($templateName === 'user-projects' || $cleanPath === '/my-projects' || !empty($m[2])) {
+                    $stmt = $pdo->prepare("
+                        SELECT * FROM projects
+                        WHERE owner_id = ?
+                        ORDER BY created_at DESC
+                    ");
+                    $stmt->execute([$targetId]);
+                    $mine = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+                    foreach ($mine as &$p) {
+                        $p['tags']    = $p['tags']    ? json_decode($p['tags'], true)    : [];
+                        $p['members'] = $p['members'] ? json_decode($p['members'], true) : [];
+                        if (!empty($p['pdf_path'])) {
+                            $p['pdf_url'] = $this->basePath() . $p['pdf_path'];
+                        }
+                    }
+                    unset($p);
+                    $twigVariables['my_projects'] = $mine;
+                    $templateName = 'user-projects.twig';
+                } else {
+                    $templateName = 'user.twig';
+                }
                 return;
             }
 

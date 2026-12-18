@@ -34,17 +34,25 @@ final class SearchEngine
         foreach ($rows as &$row) {
             $hay = implode(' ', [$row['title'] ?? '', $row['description'] ?? '', $row['faculty'] ?? '', $row['major'] ?? '', $row['tags'] ?? '']);
             $row['_score'] = self::score($hay, $terms, $q);
+            $row['_semantic_score'] = 0.0;
             if ($queryVector) {
                 $ev = $pdo->prepare('SELECT embedding_json FROM project_embeddings WHERE project_slug=? AND model=?');
                 $ev->execute([$row['slug'], EmbeddingService::model()]);
                 $stored = json_decode((string)$ev->fetchColumn(), true);
-                if (is_array($stored)) $row['_score'] += max(0, EmbeddingService::cosine($queryVector, $stored)) * 100;
+                if (is_array($stored)) {
+                    $semantic = max(0, EmbeddingService::cosine($queryVector, $stored));
+                    $row['_semantic_score'] = round($semantic * 100, 1);
+                    $row['_score'] += $semantic * 100;
+                }
             }
         }
         unset($row);
         $rows = array_values(array_filter($rows, static fn($r) => $r['_score'] > 0));
         usort($rows, static fn($a, $b) => ($b['_score'] <=> $a['_score']) ?: strcmp((string)$b['created_at'], (string)$a['created_at']));
-        foreach ($rows as &$row) unset($row['_score']);
+        foreach ($rows as &$row) {
+            if ($row['_semantic_score'] > 0) $row['semantic_score'] = $row['_semantic_score'];
+            unset($row['_score'], $row['_semantic_score']);
+        }
         return $rows;
     }
 

@@ -46,6 +46,13 @@ class PdfIndexer
     private static function pdftoppm(): string { return self::tool('pdftoppm.exe', 'C:\\poppler\\Library\\bin\\pdftoppm.exe'); }
     private static function pdfimages(): string { return self::tool('pdfimages.exe', 'C:\\poppler\\Library\\bin\\pdfimages.exe'); }
     private static function tesseract(): string { return self::tool('tesseract.exe', 'C:\\Program Files\\Tesseract-OCR\\tesseract.exe'); }
+    private static function imageMagick(): string
+    {
+        foreach (['C:\\Program Files\\ImageMagick-7.1.1-Q16-HDRI\\magick.exe', 'C:\\Program Files\\ImageMagick-7.1.0-Q16-HDRI\\magick.exe'] as $path) {
+            if (is_file($path)) return self::q($path);
+        }
+        return 'magick';
+    }
 
     /* ── pdftotext ── */
     private static function extractWithPdftotext(string $path): string
@@ -68,7 +75,7 @@ class PdfIndexer
         $tmp    = sys_get_temp_dir();
         $prefix = $tmp . DIRECTORY_SEPARATOR . 'pico_ocr_' . uniqid() . '_page';
 
-        shell_exec(self::pdftoppm() . ' -png -r 200 ' . self::q($pdfPath) . ' ' . self::q($prefix));
+        shell_exec(self::pdftoppm() . ' -png -r 300 ' . self::q($pdfPath) . ' ' . self::q($prefix));
 
         $pngs = glob($prefix . '-*.png');
         if (empty($pngs)) return '';
@@ -77,13 +84,15 @@ class PdfIndexer
 
         $allText = '';
         foreach ($pngs as $png) {
+            $prepared = self::preprocessImage($png);
             $outBase = $png . '_ocr';
-            shell_exec(self::tesseract() . ' ' . self::q($png) . ' ' . self::q($outBase) . ' -l ' . self::ocrLanguage() . self::tessdataArg() . ' 2>NUL');
+            shell_exec(self::tesseract() . ' ' . self::q($prepared) . ' ' . self::q($outBase) . ' -l ' . self::ocrLanguage() . ' --oem 1 --psm 6' . self::tessdataArg() . ' 2>NUL');
             $txtFile = $outBase . '.txt';
             if (is_file($txtFile)) {
                 $allText .= file_get_contents($txtFile) . "\f";
                 @unlink($txtFile);
             }
+            if ($prepared !== $png) @unlink($prepared);
             @unlink($png);
         }
 
@@ -176,11 +185,22 @@ class PdfIndexer
 
     private static function ocrImage(string $path): string
     {
+        $prepared = self::preprocessImage($path);
         $out = $path . '_ocr';
-        shell_exec(self::tesseract() . ' ' . self::q($path) . ' ' . self::q($out) . ' -l ' . self::ocrLanguage() . self::tessdataArg() . ' 2>NUL');
+        shell_exec(self::tesseract() . ' ' . self::q($prepared) . ' ' . self::q($out) . ' -l ' . self::ocrLanguage() . ' --oem 1 --psm 11' . self::tessdataArg() . ' 2>NUL');
         $txt = is_file($out . '.txt') ? (string)file_get_contents($out . '.txt') : '';
         if (is_file($out . '.txt')) @unlink($out . '.txt');
+        if ($prepared !== $path) @unlink($prepared);
         return trim($txt);
+    }
+
+    private static function preprocessImage(string $path): string
+    {
+        $prepared = $path . '_prepared.png';
+        shell_exec(self::imageMagick() . ' ' . self::q($path)
+            . ' -colorspace Gray -contrast-stretch 0x12% -sharpen 0x1 '
+            . self::q($prepared) . ' 2>NUL');
+        return is_file($prepared) ? $prepared : $path;
     }
 
     private static function ocrLanguage(): string

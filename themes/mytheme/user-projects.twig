@@ -1,0 +1,32 @@
+{% extends "index.twig" %}
+{% block content %}
+{% set profile = profile_user ?? current_user %}
+<main class="profile-page projects-page">
+  <a class="back-link" href="{{ ('users/' ~ profile.student_id)|link }}">← กลับประวัติส่วนตัว</a>
+  <section class="projects-page-heading">
+    <div class="profile-avatar-small">{% if profile.profile_image %}<img src="{{ base_url ~ profile.profile_image }}" alt="">{% else %}{{ profile.stdname|slice(0, 1) }}{% endif %}</div>
+    <div class="projects-page-heading-text"><p class="eyebrow">พื้นที่จัดการผลงาน</p><h1>โปรเจกต์ของฉัน</h1><p class="muted-text">ผลงานของ {{ profile.stdname }} {{ profile.surname }}</p></div>
+    <div class="projects-count"><strong>{{ my_projects|length }}</strong><span>โครงงาน</span></div>
+  </section>
+  {% if my_projects is defined and my_projects|length > 0 %}
+    <div class="profile-grid">
+      {% for p in my_projects %}
+        <article class="profile-card project-owned-card">
+          <div class="project-card-top"><div class="project-card-icon">▦</div><div class="project-card-actions">
+            {% if p.owner_id == (student_id ?? '') %}<a class="btn-small btn-edit-project" href="{{ ('edit-projects/' ~ p.slug)|link }}">แก้ไข</a><form method="post" action="{{ 'delete-project'|link }}" onsubmit="return confirm('ต้องการลบโปรเจคนี้หรือไม่?');"><input type="hidden" name="slug" value="{{ p.slug }}"><input type="hidden" name="redirect" value="{{ 'my-projects'|link }}"><button class="btn-small btn-danger" type="submit">ลบ</button></form>{% endif %}
+          </div></div>
+          <h2 class="project-card-title"><a href="{{ ('projects/' ~ p.slug)|link }}">{{ p.title }}</a></h2>
+          <div class="project-card-divider"></div>
+          <div class="project-card-body">
+            {% if p.tags %}<div class="tags">{% for t in p.tags %}<span>#{{ t }}</span>{% endfor %}</div>{% endif %}
+            <p>{{ p.description }}</p>
+          </div>
+          <div class="project-card-footer"><div class="card-meta">{% if p.faculty %}📚 {{ p.faculty }}{% endif %}{% if p.academic_year %} · ปี {{ p.academic_year }}{% endif %}</div><a class="project-view-link" href="{{ ('projects/' ~ p.slug)|link }}">ดูรายละเอียด →</a></div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <section class="empty-state"><div class="empty-icon">📁</div><h2>ยังไม่มีโปรเจกต์</h2><p>ผู้ใช้นี้ยังไม่ได้เผยแพร่โครงงาน</p>{% if is_owner %}<a class="primary-action" href="{{ 'create-projects'|link }}">＋ สร้างโปรเจกต์ใหม่</a>{% endif %}</section>
+  {% endif %}
+</main>
+{% endblock %}

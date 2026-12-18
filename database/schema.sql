@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS `users` (
   `student_id` VARCHAR(64) NOT NULL,
   `email` VARCHAR(255) NOT NULL,
   `phone` VARCHAR(32) DEFAULT NULL,
+  `address` TEXT DEFAULT NULL,
+  `profile_image` VARCHAR(500) DEFAULT NULL,
   `stdname` VARCHAR(100) NOT NULL,
   `surname` VARCHAR(100) NOT NULL,
   `gender` VARCHAR(32) DEFAULT 'other',

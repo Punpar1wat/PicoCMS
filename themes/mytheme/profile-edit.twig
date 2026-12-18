@@ -1,3 +1,5 @@
+{% extends "index.twig" %}
+
 {% block content %}
 <section class="profile-edit-page">
   <a class="back-link" href="{{ ('users/' ~ current_user.student_id)|link }}">← กลับหน้าโปรไฟล์</a>
@@ -14,7 +16,16 @@
     {% if profile_edit_error %}<div class="form-alert form-alert-error">{{ profile_edit_error }}</div>{% endif %}
     {% if profile_edit_success %}<div class="form-alert form-alert-success">{{ profile_edit_success }}</div>{% endif %}
 
-    <form method="post" action="{{ 'profile/edit'|link }}" class="profile-edit-form">
+    <form method="post" action="{{ 'profile/edit'|link }}" class="profile-edit-form" enctype="multipart/form-data">
+      <div class="profile-photo-section">
+        <div class="profile-photo-preview">
+          {% if current_user.profile_image %}<img src="{{ base_url ~ current_user.profile_image }}" alt="รูปโปรไฟล์">{% else %}<span>{{ current_user.stdname|slice(0,1) }}</span>{% endif %}
+        </div>
+        <label class="profile-photo-input">รูปโปรไฟล์
+          <input type="file" name="profile_image" accept="image/jpeg,image/png,image/webp">
+          <small>JPG, PNG หรือ WEBP ขนาดไม่เกิน 5 MB</small>
+        </label>
+      </div>
       <div class="form-section-title">ข้อมูลทั่วไป</div>
       <div class="profile-form-grid">
         <label>รหัสนักศึกษา <input value="{{ current_user.student_id }}" disabled></label>
@@ -30,6 +41,9 @@
             <option value="female" {% if current_user.gender == 'female' %}selected{% endif %}>หญิง</option>
             <option value="other" {% if current_user.gender == 'other' %}selected{% endif %}>อื่น ๆ</option>
           </select>
+        </label>
+        <label class="address-field">ที่อยู่
+          <textarea name="address" rows="3" placeholder="กรอกที่อยู่สำหรับติดต่อ">{{ current_user.address }}</textarea>
         </label>
       </div>
 
